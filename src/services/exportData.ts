@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Guest, GuestStats, WeddingSettings } from '../types';
+import { parseEventTargetTimestamp } from '../utils/eventDate';
 
 function formatStatus(status: string): string {
   if (status === 'attending') return 'Hadir';
@@ -122,9 +123,14 @@ export function exportGuestsToPDF(
 }
 
 export function downloadCalendarIcs(settings: WeddingSettings) {
-  const start = new Date(settings.event_date_iso);
-  if (Number.isNaN(start.getTime())) return;
-  const end = new Date(start.getTime() + 4 * 60 * 60 * 1000);
+  const startMs = parseEventTargetTimestamp(
+    settings.event_date_iso,
+    settings.akad_date_label,
+    settings.akad_time
+  );
+  if (startMs === null) return;
+  const start = new Date(startMs);
+  const end = new Date(startMs + 4 * 60 * 60 * 1000);
 
   const fmt = (d: Date) =>
     d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -140,7 +146,7 @@ export function downloadCalendarIcs(settings: WeddingSettings) {
     `DTEND:${fmt(end)}`,
     `SUMMARY:Pernikahan ${settings.couple_title}`,
     `LOCATION:${settings.resepsi_venue} - ${settings.venue_address}`,
-    `DESCRIPTION:Akad Nikah (${settings.akad_time}) & Resepsi (${settings.resepsi_time})`,
+    `DESCRIPTION:${settings.akad_title || 'Akad Nikah'} (${settings.akad_time}) & ${settings.resepsi_title || 'Resepsi Pernikahan'} (${settings.resepsi_time})`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');

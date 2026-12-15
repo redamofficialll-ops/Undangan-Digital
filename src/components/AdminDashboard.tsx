@@ -54,6 +54,18 @@ import { exportGuestsToExcel, exportGuestsToPDF } from '../services/exportData';
 import { generateWeddingAppsScript } from '../services/appsScriptTemplate';
 import { weddingAudio } from '../services/audioEngine';
 import { ResilientImage } from './ResilientImage';
+import {
+  buildEventIsoFromLabels,
+  composeIsoFromPickers,
+  computeCountdownParts,
+  extractDateInputValue,
+  extractTimeInputValue,
+  extractTzOffset,
+  parseEventTargetTimestamp,
+  parseSingleDateStringToMs,
+  resolveEffectiveEventIso,
+  type IndonesiaTzOffset,
+} from '../utils/eventDate';
 
 type AdminTab =
   | 'overview'
@@ -150,6 +162,7 @@ export function AdminDashboard({
   // Content & Map/Music Draft State
   const [draftSettings, setDraftSettings] = useState<WeddingSettings | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [countdownNow, setCountdownNow] = useState(() => Date.now());
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewMuted, setPreviewMuted] = useState(false);
 
@@ -184,6 +197,13 @@ export function AdminDashboard({
       weddingAudio.stop();
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'content') return;
+    setCountdownNow(Date.now());
+    const id = window.setInterval(() => setCountdownNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeTab]);
 
   // Check admin auth status on mount
   useEffect(() => {
@@ -373,8 +393,21 @@ export function AdminDashboard({
         apps_script_last_error: _lerr,
         ...editableDraft
       } = draftSettings;
+      let normalizedEventIso = resolveEffectiveEventIso(
+        editableDraft.event_date_iso,
+        editableDraft.akad_date_label,
+        editableDraft.akad_time
+      );
+      if (parseSingleDateStringToMs(normalizedEventIso) === null) {
+        normalizedEventIso =
+          buildEventIsoFromLabels(
+            editableDraft.akad_date_label,
+            editableDraft.akad_time
+          ) || editableDraft.event_date_iso;
+      }
       const baseWithCoords = {
         ...editableDraft,
+        event_date_iso: normalizedEventIso,
         map_lat: autoLat,
         map_lng: autoLng,
       };
@@ -2433,11 +2466,25 @@ export function AdminDashboard({
                     Jadwal Rangkaian Acara
                   </h2>
 
-                  {/* Akad */}
+                  {/* Acara 1 (default: Akad Nikah) */}
                   <div className="space-y-3">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1F4E3D]">
-                      Akad Nikah
+                      {draftSettings.akad_title || 'Akad Nikah'}
                     </h3>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Judul Acara 1
+                      </label>
+                      <input
+                        type="text"
+                        value={draftSettings.akad_title ?? 'Akad Nikah'}
+                        onChange={(e) =>
+                          setDraftSettings({ ...draftSettings, akad_title: e.target.value })
+                        }
+                        placeholder="Akad Nikah"
+                        className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      />
+                    </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         Hari &amp; Tanggal
@@ -2445,9 +2492,19 @@ export function AdminDashboard({
                       <input
                         type="text"
                         value={draftSettings.akad_date_label}
-                        onChange={(e) =>
-                          setDraftSettings({ ...draftSettings, akad_date_label: e.target.value })
-                        }
+                        onChange={(e) => {
+                          const nextDateLabel = e.target.value;
+                          const syncedIso = buildEventIsoFromLabels(
+                            nextDateLabel,
+                            draftSettings.akad_time
+                          );
+                          setDraftSettings({
+                            ...draftSettings,
+                            akad_date_label: nextDateLabel,
+                            ...(syncedIso ? { event_date_iso: syncedIso } : {}),
+                          });
+                        }}
+                        placeholder="Minggu, 27 Desember 2026"
                         className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
                       />
                     </div>
@@ -2458,9 +2515,18 @@ export function AdminDashboard({
                       <input
                         type="text"
                         value={draftSettings.akad_time}
-                        onChange={(e) =>
-                          setDraftSettings({ ...draftSettings, akad_time: e.target.value })
-                        }
+                        onChange={(e) => {
+                          const nextTimeLabel = e.target.value;
+                          const syncedIso = buildEventIsoFromLabels(
+                            draftSettings.akad_date_label,
+                            nextTimeLabel
+                          );
+                          setDraftSettings({
+                            ...draftSettings,
+                            akad_time: nextTimeLabel,
+                            ...(syncedIso ? { event_date_iso: syncedIso } : {}),
+                          });
+                        }}
                         placeholder="08:00 - 10:00 WIB"
                         className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
                       />
@@ -2480,11 +2546,25 @@ export function AdminDashboard({
                     </div>
                   </div>
 
-                  {/* Resepsi */}
+                  {/* Acara 2 (default: Resepsi Pernikahan) */}
                   <div className="space-y-3 pt-4 border-t border-slate-100">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8A6A3E]">
-                      Resepsi Pernikahan
+                      {draftSettings.resepsi_title || 'Resepsi Pernikahan'}
                     </h3>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Judul Acara 2
+                      </label>
+                      <input
+                        type="text"
+                        value={draftSettings.resepsi_title ?? 'Resepsi Pernikahan'}
+                        onChange={(e) =>
+                          setDraftSettings({ ...draftSettings, resepsi_title: e.target.value })
+                        }
+                        placeholder="Resepsi Pernikahan"
+                        className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      />
+                    </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         Hari &amp; Tanggal
@@ -2527,20 +2607,142 @@ export function AdminDashboard({
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100">
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                      Waktu Hitung Mundur (Format ISO)
-                    </label>
-                    <input
-                      type="text"
-                      value={draftSettings.event_date_iso}
-                      onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, event_date_iso: e.target.value })
-                      }
-                      placeholder="2026-12-12T08:00:00+07:00"
-                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
-                    />
-                  </div>
+                  {(() => {
+                    const effectiveIso = resolveEffectiveEventIso(
+                      draftSettings.event_date_iso,
+                      draftSettings.akad_date_label,
+                      draftSettings.akad_time
+                    );
+                    const dateVal = extractDateInputValue(
+                      effectiveIso,
+                      draftSettings.akad_date_label
+                    );
+                    const timeVal = extractTimeInputValue(
+                      effectiveIso,
+                      draftSettings.akad_time,
+                      draftSettings.akad_date_label
+                    );
+                    const tzVal = extractTzOffset(effectiveIso, draftSettings.akad_time);
+                    const targetMs = parseEventTargetTimestamp(
+                      effectiveIso,
+                      draftSettings.akad_date_label,
+                      draftSettings.akad_time
+                    );
+                    const preview = computeCountdownParts(targetMs, countdownNow);
+
+                    return (
+                      <div className="pt-4 border-t border-slate-100 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                            Target Hitung Mundur
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const synced = buildEventIsoFromLabels(
+                                draftSettings.akad_date_label,
+                                draftSettings.akad_time
+                              );
+                              if (!synced) {
+                                showToast(
+                                  'Format Hari & Tanggal Akad belum dikenali. Gunakan pemilih tanggal di bawah.'
+                                );
+                                return;
+                              }
+                              setDraftSettings({ ...draftSettings, event_date_iso: synced });
+                              showToast('Target hitung mundur disamakan dengan jadwal Akad.');
+                            }}
+                            className="text-[11px] font-medium text-[#1F4E3D] hover:underline"
+                          >
+                            Ikuti Jadwal Akad
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div className="sm:col-span-1">
+                            <label className="block text-[11px] text-slate-500 mb-1">
+                              Tanggal Acara
+                            </label>
+                            <input
+                              type="date"
+                              value={dateVal}
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                setDraftSettings({
+                                  ...draftSettings,
+                                  event_date_iso: composeIsoFromPickers(
+                                    e.target.value,
+                                    timeVal,
+                                    tzVal
+                                  ),
+                                });
+                              }}
+                              className="w-full min-h-[40px] px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-slate-500 mb-1">
+                              Jam Mulai
+                            </label>
+                            <input
+                              type="time"
+                              value={timeVal}
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                setDraftSettings({
+                                  ...draftSettings,
+                                  event_date_iso: composeIsoFromPickers(
+                                    dateVal,
+                                    e.target.value,
+                                    tzVal
+                                  ),
+                                });
+                              }}
+                              className="w-full min-h-[40px] px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-slate-500 mb-1">
+                              Zona Waktu
+                            </label>
+                            <select
+                              value={tzVal}
+                              onChange={(e) =>
+                                setDraftSettings({
+                                  ...draftSettings,
+                                  event_date_iso: composeIsoFromPickers(
+                                    dateVal,
+                                    timeVal,
+                                    e.target.value as IndonesiaTzOffset
+                                  ),
+                                })
+                              }
+                              className="w-full min-h-[40px] px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+                            >
+                              <option value="+07:00">WIB (+07)</option>
+                              <option value="+08:00">WITA (+08)</option>
+                              <option value="+09:00">WIT (+09)</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {preview.valid && !preview.isPast ? (
+                          <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 text-xs text-emerald-900">
+                            <span className="font-medium">Hitung mundur berjalan:</span>
+                            <span className="font-mono font-semibold tabular-nums">
+                              {preview.days}h {String(preview.hours).padStart(2, '0')}j{' '}
+                              {String(preview.mins).padStart(2, '0')}m{' '}
+                              {String(preview.secs).padStart(2, '0')}d
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                            Tanggal yang dipilih sudah lewat. Pilih tanggal mendatang agar hitung mundur berjalan di undangan.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Card C: Profil Kedua Mempelai */}

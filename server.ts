@@ -53,9 +53,11 @@ db.exec(`
     opening_quote TEXT NOT NULL,
     quote_source TEXT NOT NULL,
     event_date_iso TEXT NOT NULL,
+    akad_title TEXT NOT NULL DEFAULT 'Akad Nikah',
     akad_date_label TEXT NOT NULL,
     akad_time TEXT NOT NULL,
     akad_venue TEXT NOT NULL,
+    resepsi_title TEXT NOT NULL DEFAULT 'Resepsi Pernikahan',
     resepsi_date_label TEXT NOT NULL,
     resepsi_time TEXT NOT NULL,
     resepsi_venue TEXT NOT NULL,
@@ -154,6 +156,12 @@ try {
 } catch {}
 try {
   db.prepare("ALTER TABLE wedding_settings ADD COLUMN apps_script_last_error TEXT NOT NULL DEFAULT ''").run();
+} catch {}
+try {
+  db.prepare("ALTER TABLE wedding_settings ADD COLUMN akad_title TEXT NOT NULL DEFAULT 'Akad Nikah'").run();
+} catch {}
+try {
+  db.prepare("ALTER TABLE wedding_settings ADD COLUMN resepsi_title TEXT NOT NULL DEFAULT 'Resepsi Pernikahan'").run();
 } catch {}
 
 // Seed initial settings if empty
@@ -417,8 +425,8 @@ function getPublicSettings() {
       couple_title, bride_name, bride_parents, bride_photo,
       groom_name, groom_parents, groom_photo, hero_image, hero_video_url,
       opening_quote, quote_source, event_date_iso,
-      akad_date_label, akad_time, akad_venue,
-      resepsi_date_label, resepsi_time, resepsi_venue,
+      akad_title, akad_date_label, akad_time, akad_venue,
+      resepsi_title, resepsi_date_label, resepsi_time, resepsi_venue,
       venue_address, map_lat, map_lng, map_embed_url, map_directions_url,
       music_mode, music_title, music_url,
       spreadsheet_id, spreadsheet_title, sheet_name, auto_sync_sheets, last_synced_at,
@@ -434,8 +442,8 @@ function getAdminSettings() {
       couple_title, bride_name, bride_parents, bride_photo,
       groom_name, groom_parents, groom_photo, hero_image, hero_video_url,
       opening_quote, quote_source, event_date_iso,
-      akad_date_label, akad_time, akad_venue,
-      resepsi_date_label, resepsi_time, resepsi_venue,
+      akad_title, akad_date_label, akad_time, akad_venue,
+      resepsi_title, resepsi_date_label, resepsi_time, resepsi_venue,
       venue_address, map_lat, map_lng, map_embed_url, map_directions_url,
       music_mode, music_title, music_url,
       spreadsheet_id, spreadsheet_title, sheet_name, auto_sync_sheets, last_synced_at,
@@ -1022,9 +1030,11 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
     opening_quote: typeof body.opening_quote === 'string' ? body.opening_quote.trim().slice(0, 500) : String(current.opening_quote || ''),
     quote_source: typeof body.quote_source === 'string' ? body.quote_source.trim().slice(0, 80) : String(current.quote_source || ''),
     event_date_iso: typeof body.event_date_iso === 'string' ? body.event_date_iso.trim().slice(0, 40) : String(current.event_date_iso || ''),
+    akad_title: typeof body.akad_title === 'string' && body.akad_title.trim() ? body.akad_title.trim().slice(0, 80) : (typeof body.akad_title === 'string' ? '' : String(current.akad_title || 'Akad Nikah')),
     akad_date_label: typeof body.akad_date_label === 'string' ? body.akad_date_label.trim().slice(0, 80) : String(current.akad_date_label || ''),
     akad_time: typeof body.akad_time === 'string' ? body.akad_time.trim().slice(0, 80) : String(current.akad_time || ''),
     akad_venue: typeof body.akad_venue === 'string' ? body.akad_venue.trim().slice(0, 160) : String(current.akad_venue || ''),
+    resepsi_title: typeof body.resepsi_title === 'string' && body.resepsi_title.trim() ? body.resepsi_title.trim().slice(0, 80) : (typeof body.resepsi_title === 'string' ? '' : String(current.resepsi_title || 'Resepsi Pernikahan')),
     resepsi_date_label: typeof body.resepsi_date_label === 'string' ? body.resepsi_date_label.trim().slice(0, 80) : String(current.resepsi_date_label || ''),
     resepsi_time: typeof body.resepsi_time === 'string' ? body.resepsi_time.trim().slice(0, 80) : String(current.resepsi_time || ''),
     resepsi_venue: typeof body.resepsi_venue === 'string' ? body.resepsi_venue.trim().slice(0, 160) : String(current.resepsi_venue || ''),
@@ -1060,9 +1070,11 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
       opening_quote = @opening_quote,
       quote_source = @quote_source,
       event_date_iso = @event_date_iso,
+      akad_title = @akad_title,
       akad_date_label = @akad_date_label,
       akad_time = @akad_time,
       akad_venue = @akad_venue,
+      resepsi_title = @resepsi_title,
       resepsi_date_label = @resepsi_date_label,
       resepsi_time = @resepsi_time,
       resepsi_venue = @resepsi_venue,

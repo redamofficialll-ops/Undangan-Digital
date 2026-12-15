@@ -13,9 +13,11 @@ export interface WeddingSettings {
   opening_quote: string;
   quote_source: string;
   event_date_iso: string;
+  akad_title: string;
   akad_date_label: string;
   akad_time: string;
   akad_venue: string;
+  resepsi_title: string;
   resepsi_date_label: string;
   resepsi_time: string;
   resepsi_venue: string;

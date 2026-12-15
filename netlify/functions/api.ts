@@ -21,9 +21,11 @@ interface WeddingSettingsInternal {
   opening_quote: string;
   quote_source: string;
   event_date_iso: string;
+  akad_title: string;
   akad_date_label: string;
   akad_time: string;
   akad_venue: string;
+  resepsi_title: string;
   resepsi_date_label: string;
   resepsi_time: string;
   resepsi_venue: string;
@@ -167,9 +169,11 @@ function createInitialDb(): WeddingDatabase {
         'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup dari jenismu sendiri, supaya kamu merasa tenteram kepadanya, dan dijadikan-Nya di antaramu rasa kasih dan sayang.',
       quote_source: 'QS. Ar-Rum: 21',
       event_date_iso: '2026-12-12T08:00:00+07:00',
+      akad_title: 'Akad Nikah',
       akad_date_label: 'Sabtu, 12 Desember 2026',
       akad_time: '08:00 – 10:00 WIB',
       akad_venue: 'Pendopo Taman Sari, Menteng',
+      resepsi_title: 'Resepsi Pernikahan',
       resepsi_date_label: 'Sabtu, 12 Desember 2026',
       resepsi_time: '11:00 – 14:30 WIB',
       resepsi_venue: 'Glasshouse Conservatory, Menteng',
@@ -404,6 +408,14 @@ function normalizeDb(db: WeddingDatabase): { db: WeddingDatabase; changed: boole
   }
   if (typeof s.apps_script_last_error !== 'string') {
     s.apps_script_last_error = '';
+    changed = true;
+  }
+  if (typeof s.akad_title !== 'string') {
+    s.akad_title = 'Akad Nikah';
+    changed = true;
+  }
+  if (typeof s.resepsi_title !== 'string') {
+    s.resepsi_title = 'Resepsi Pernikahan';
     changed = true;
   }
   if (LEGACY_HERO_IMAGES.has(s.hero_image)) {
@@ -1276,6 +1288,10 @@ export default async (req: Request, context: Context): Promise<Response> => {
           typeof body.event_date_iso === 'string'
             ? body.event_date_iso.trim().slice(0, 40)
             : current.event_date_iso,
+        akad_title:
+          typeof body.akad_title === 'string'
+            ? body.akad_title.trim().slice(0, 80)
+            : current.akad_title || 'Akad Nikah',
         akad_date_label:
           typeof body.akad_date_label === 'string'
             ? body.akad_date_label.trim().slice(0, 80)
@@ -1288,6 +1304,10 @@ export default async (req: Request, context: Context): Promise<Response> => {
           typeof body.akad_venue === 'string'
             ? body.akad_venue.trim().slice(0, 160)
             : current.akad_venue,
+        resepsi_title:
+          typeof body.resepsi_title === 'string'
+            ? body.resepsi_title.trim().slice(0, 80)
+            : current.resepsi_title || 'Resepsi Pernikahan',
         resepsi_date_label:
           typeof body.resepsi_date_label === 'string'
             ? body.resepsi_date_label.trim().slice(0, 80)

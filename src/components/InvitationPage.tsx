@@ -94,6 +94,7 @@ import {
 } from './BetawiOrnaments';
 import { downloadCalendarIcs } from '../services/exportData';
 import { weddingAudio } from '../services/audioEngine';
+import { computeCountdownParts, parseEventTargetTimestamp } from '../utils/eventDate';
 
 type InvitationSection = 'mempelai' | 'acara' | 'lokasi' | 'galeri' | 'hadiah' | 'rsvp';
 
@@ -471,19 +472,18 @@ export function InvitationPage({
 
   useEffect(() => {
     const updateCountdown = () => {
-      const target = new Date(settings.event_date_iso).getTime();
-      if (Number.isNaN(target)) return;
-      const diff = Math.max(0, target - Date.now());
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-      const mins = Math.floor((diff / (1000 * 60)) % 60);
-      const secs = Math.floor((diff / 1000) % 60);
+      const target = parseEventTargetTimestamp(
+        settings.event_date_iso,
+        settings.akad_date_label,
+        settings.akad_time
+      );
+      const { days, hours, mins, secs } = computeCountdownParts(target);
       setCountdown({ days, hours, mins, secs });
     };
     updateCountdown();
     const id = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(id);
-  }, [settings.event_date_iso]);
+  }, [settings.event_date_iso, settings.akad_date_label, settings.akad_time]);
 
   useEffect(() => {
     return () => {
@@ -1268,7 +1268,7 @@ export function InvitationPage({
                           variants={cardItemVariants}
                           className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] mb-3"
                         >
-                          Akad Nikah
+                          {settings.akad_title || 'Akad Nikah'}
                         </motion.h3>
                         <dl className="space-y-2.5 text-xs sm:text-sm text-[#57534E] border-t border-[#E6DFD3] pt-3">
                           <motion.div variants={cardItemVariants} className="flex items-baseline justify-between gap-4">
@@ -1308,7 +1308,7 @@ export function InvitationPage({
                           variants={cardItemVariants}
                           className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] mb-3"
                         >
-                          Resepsi Pernikahan
+                          {settings.resepsi_title || 'Resepsi Pernikahan'}
                         </motion.h3>
                         <dl className="space-y-2.5 text-xs sm:text-sm text-[#57534E] border-t border-[#E6DFD3] pt-3">
                           <motion.div variants={cardItemVariants} className="flex items-baseline justify-between gap-4">
