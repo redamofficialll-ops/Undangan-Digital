@@ -8,6 +8,11 @@ import { DatabaseSync } from 'node:sqlite';
 import multer from 'multer';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
+import {
+  DEFAULT_COUPLE_SHARE_IMAGE,
+  injectOgMetaTags,
+  type OgSettingsInput,
+} from './src/utils/ogHtml';
 
 const PORT = 3000;
 const isProd = process.env.NODE_ENV === 'production';
@@ -76,6 +81,7 @@ db.exec(`
     last_synced_at TEXT NOT NULL DEFAULT '',
     admin_password_hash TEXT NOT NULL DEFAULT '',
     hero_video_url TEXT NOT NULL DEFAULT '',
+    share_image TEXT NOT NULL DEFAULT '/src/assets/images/gallery_prewed_garden_1795534646462.jpg',
     apps_script_url TEXT NOT NULL DEFAULT '',
     apps_script_secret TEXT NOT NULL DEFAULT '',
     apps_script_enabled INTEGER NOT NULL DEFAULT 1,
@@ -163,6 +169,14 @@ try {
 try {
   db.prepare("ALTER TABLE wedding_settings ADD COLUMN resepsi_title TEXT NOT NULL DEFAULT 'Resepsi Pernikahan'").run();
 } catch {}
+try {
+  db.prepare(
+    "ALTER TABLE wedding_settings ADD COLUMN share_image TEXT NOT NULL DEFAULT '/src/assets/images/gallery_prewed_garden_1795534646462.jpg'"
+  ).run();
+} catch {}
+db.prepare("UPDATE wedding_settings SET share_image = ? WHERE id = 1 AND (share_image = '' OR share_image IS NULL)").run(
+  DEFAULT_COUPLE_SHARE_IMAGE
+);
 
 // Seed initial settings if empty
 const existingSettings = db.prepare('SELECT id FROM wedding_settings WHERE id = 1').get();
@@ -423,7 +437,7 @@ function getPublicSettings() {
   const row = db.prepare(`
     SELECT
       couple_title, bride_name, bride_parents, bride_photo,
-      groom_name, groom_parents, groom_photo, hero_image, hero_video_url,
+      groom_name, groom_parents, groom_photo, hero_image, hero_video_url, share_image,
       opening_quote, quote_source, event_date_iso,
       akad_title, akad_date_label, akad_time, akad_venue,
       resepsi_title, resepsi_date_label, resepsi_time, resepsi_venue,
@@ -440,7 +454,7 @@ function getAdminSettings() {
   const row = db.prepare(`
     SELECT
       couple_title, bride_name, bride_parents, bride_photo,
-      groom_name, groom_parents, groom_photo, hero_image, hero_video_url,
+      groom_name, groom_parents, groom_photo, hero_image, hero_video_url, share_image,
       opening_quote, quote_source, event_date_iso,
       akad_title, akad_date_label, akad_time, akad_venue,
       resepsi_title, resepsi_date_label, resepsi_time, resepsi_venue,
@@ -982,7 +996,7 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
     return;
   }
 
-  const urlFields = ['bride_photo', 'groom_photo', 'hero_image', 'hero_video_url', 'map_embed_url', 'map_directions_url', 'music_url'];
+  const urlFields = ['bride_photo', 'groom_photo', 'hero_image', 'hero_video_url', 'share_image', 'map_embed_url', 'map_directions_url', 'music_url'];
   for (const field of urlFields) {
     if (typeof body[field] === 'string' && body[field].trim() && !isSafeUrl(body[field])) {
       res.status(400).json({ error: `URL pada kolom ${field} tidak valid.` });
@@ -1027,6 +1041,7 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
     groom_photo: typeof body.groom_photo === 'string' ? body.groom_photo.trim() : String(current.groom_photo || ''),
     hero_image: typeof body.hero_image === 'string' ? body.hero_image.trim() : String(current.hero_image || ''),
     hero_video_url: typeof body.hero_video_url === 'string' ? body.hero_video_url.trim() : String(current.hero_video_url || ''),
+    share_image: typeof body.share_image === 'string' ? (body.share_image.trim() || DEFAULT_COUPLE_SHARE_IMAGE) : String(current.share_image || DEFAULT_COUPLE_SHARE_IMAGE),
     opening_quote: typeof body.opening_quote === 'string' ? body.opening_quote.trim().slice(0, 500) : String(current.opening_quote || ''),
     quote_source: typeof body.quote_source === 'string' ? body.quote_source.trim().slice(0, 80) : String(current.quote_source || ''),
     event_date_iso: typeof body.event_date_iso === 'string' ? body.event_date_iso.trim().slice(0, 40) : String(current.event_date_iso || ''),
@@ -1067,6 +1082,7 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
       groom_photo = @groom_photo,
       hero_image = @hero_image,
       hero_video_url = @hero_video_url,
+      share_image = @share_image,
       opening_quote = @opening_quote,
       quote_source = @quote_source,
       event_date_iso = @event_date_iso,
@@ -1487,6 +1503,34 @@ app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
   next(err);
 });
 
+function renderDynamicHtml(rawHtml: string, req: Request): string {
+  const origin = getOriginFromReq(req);
+  const reqUrl = origin ? `${origin}${req.originalUrl || '/'}` : req.originalUrl || '/';
+  const slug = typeof req.query.tamu === 'string' ? req.query.tamu.trim() : '';
+  const adHocName = typeof req.query.to === 'string' ? req.query.to.trim() : '';
+  let guestName = adHocName;
+  if (slug) {
+    const guestRow = db.prepare('SELECT name FROM guests WHERE slug = ?').get(slug) as
+      | { name?: string }
+      | undefined;
+    if (guestRow?.name) guestName = guestRow.name;
+  }
+  const cleanPath = req.path.toLowerCase().replace(/\/+$/, '');
+  const isAdminRoute =
+    cleanPath === '/mempelai' ||
+    cleanPath === '/admin' ||
+    req.query.mode === 'admin' ||
+    req.query.mode === 'mempelai';
+  const settings = (getPublicSettings() || {}) as OgSettingsInput;
+  return injectOgMetaTags(rawHtml, {
+    origin,
+    requestUrl: reqUrl,
+    settings,
+    guestName: guestName || null,
+    isAdminRoute,
+  });
+}
+
 // Serve Vite in dev or static dist in production
 async function start() {
   if (!isProd) {
@@ -1518,12 +1562,38 @@ async function start() {
         },
       ],
     });
+    app.get(['/', '/mempelai', '/admin'], async (req, res, next) => {
+      try {
+        const indexPath = path.resolve(process.cwd(), 'index.html');
+        const template = fs.readFileSync(indexPath, 'utf8');
+        const injected = renderDynamicHtml(template, req);
+        const transformed = await vite.transformIndexHtml(req.originalUrl, injected);
+        res
+          .status(200)
+          .set({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, max-age=0, must-revalidate',
+          })
+          .end(transformed);
+      } catch (err) {
+        next(err);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      const indexPath = path.join(distDir, 'index.html');
+      const template = fs.readFileSync(indexPath, 'utf8');
+      const html = renderDynamicHtml(template, req);
+      res
+        .status(200)
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, max-age=0, must-revalidate',
+        })
+        .send(html);
     });
   }
 

@@ -66,6 +66,8 @@ import {
   resolveEffectiveEventIso,
   type IndonesiaTzOffset,
 } from '../utils/eventDate';
+import { composeCoupleOgImageFile } from '../utils/composeCoupleOgImage';
+import { DEFAULT_COUPLE_SHARE_IMAGE } from '../utils/ogHtml';
 
 type AdminTab =
   | 'overview'
@@ -162,6 +164,7 @@ export function AdminDashboard({
   // Content & Map/Music Draft State
   const [draftSettings, setDraftSettings] = useState<WeddingSettings | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [composingShareImage, setComposingShareImage] = useState(false);
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewMuted, setPreviewMuted] = useState(false);
@@ -429,6 +432,67 @@ export function AdminDashboard({
       showToast(err instanceof Error ? err.message : 'Gagal menyimpan.');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const isAutoManagedShareImage = (url?: string) => {
+    const clean = (url || '').trim();
+    return !clean || clean === DEFAULT_COUPLE_SHARE_IMAGE || clean.includes('og-couple-');
+  };
+
+  const handleComposeCoupleShareImage = async (
+    override?: {
+      groomPhoto?: string;
+      bridePhoto?: string;
+      coupleTitle?: string;
+      dateLabel?: string;
+    },
+    saveAfter = true
+  ) => {
+    if (!authToken || !draftSettings) return;
+    const groomPhoto = (override?.groomPhoto ?? draftSettings.groom_photo).trim();
+    const bridePhoto = (override?.bridePhoto ?? draftSettings.bride_photo).trim();
+    if (!groomPhoto || !bridePhoto) {
+      showToast('Pastikan foto kedua mempelai sudah terisi terlebih dahulu.');
+      return;
+    }
+    setComposingShareImage(true);
+    try {
+      const ogFile = await composeCoupleOgImageFile({
+        groomPhoto,
+        bridePhoto,
+        coupleTitle: override?.coupleTitle ?? draftSettings.couple_title,
+        dateLabel: override?.dateLabel ?? draftSettings.akad_date_label,
+      });
+      const fd = new FormData();
+      fd.append('file', ogFile);
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || 'Gagal mengunggah gambar pratinjau WhatsApp.');
+      }
+      const nextShareUrl = String(data.url);
+      setDraftSettings((prev) => (prev ? { ...prev, share_image: nextShareUrl } : prev));
+      if (saveAfter) {
+        await handleSaveSettings({
+          ...(override?.groomPhoto ? { groom_photo: override.groomPhoto } : {}),
+          ...(override?.bridePhoto ? { bride_photo: override.bridePhoto } : {}),
+          share_image: nextShareUrl,
+        });
+      }
+      showToast('Foto pratinjau WhatsApp kedua mempelai berhasil dibuat & disimpan.');
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menggabungkan foto kedua mempelai. Coba unggah foto berdua langsung.'
+      );
+    } finally {
+      setComposingShareImage(false);
     }
   };
 
@@ -2748,8 +2812,119 @@ export function AdminDashboard({
                 {/* Card C: Profil Kedua Mempelai */}
                 <div className="lg:col-span-12 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xs">
                   <h2 className="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-3.5">
-                    Profil Kedua Mempelai
+                    Profil Kedua Mempelai &amp; Preview WhatsApp
                   </h2>
+
+                  {/* WhatsApp Link Preview & Share Image */}
+                  <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/50 border border-emerald-200/80 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Share2 className="w-4 h-4 text-[#1F4E3D] shrink-0" />
+                          <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
+                            Foto Kedua Mempelai di Preview Link WhatsApp
+                          </h3>
+                        </div>
+                        <p className="text-[11px] sm:text-xs text-slate-600 mt-1 leading-relaxed">
+                          Foto ini otomatis muncul besar saat tautan undangan dikirim ke chat WhatsApp. Anda bisa mengunggah foto prewedding berdua atau menggabungkan otomatis foto kedua mempelai di bawah.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={composingShareImage || uploadingFile || savingSettings}
+                        onClick={() => void handleComposeCoupleShareImage(undefined, true)}
+                        className="self-start sm:self-auto inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 bg-[#1F4E3D] hover:bg-[#163A2D] disabled:opacity-60 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${composingShareImage ? 'animate-spin' : ''}`} />
+                        <span>
+                          {composingShareImage
+                            ? 'Menggabungkan...'
+                            : 'Gabungkan Foto Kedua Mempelai'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                      {/* Realistic WhatsApp Link Card Preview */}
+                      <div className="lg:col-span-5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Simulasi Tampilan di WhatsApp
+                        </p>
+                        <div className="max-w-sm rounded-xl overflow-hidden border border-emerald-300/70 bg-[#DCF8C6] p-1.5 shadow-2xs">
+                          <div className="rounded-lg overflow-hidden bg-white border border-black/5">
+                            <div className="aspect-[1200/630] w-full bg-slate-100 overflow-hidden">
+                              <ResilientImage
+                                src={
+                                  draftSettings.share_image ||
+                                  DEFAULT_COUPLE_SHARE_IMAGE
+                                }
+                                alt="Pratinjau thumbnail WhatsApp"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="p-2.5 space-y-0.5 bg-[#F0F7EC]">
+                              <p className="text-xs font-semibold text-slate-900 line-clamp-1">
+                                Undangan Pernikahan {draftSettings.couple_title || 'Ojak & Dea'}
+                              </p>
+                              <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                Mengundang Bapak/Ibu/Saudara/i menghadiri pernikahan{' '}
+                                {(draftSettings.bride_name || '').split(',')[0]} &amp;{' '}
+                                {(draftSettings.groom_name || '').split(',')[0]}
+                                {draftSettings.akad_date_label ? ` (${draftSettings.akad_date_label})` : ''}.
+                              </p>
+                              <p className="text-[10px] text-slate-500 truncate pt-0.5">
+                                {typeof window !== 'undefined' ? window.location.host : 'undangan-digital'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Upload / URL controls */}
+                      <div className="lg:col-span-7 space-y-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            URL Foto Berdua (atau Unggah / Gabungkan Otomatis)
+                          </label>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              type="text"
+                              value={draftSettings.share_image || ''}
+                              onChange={(e) =>
+                                setDraftSettings({ ...draftSettings, share_image: e.target.value })
+                              }
+                              placeholder={DEFAULT_COUPLE_SHARE_IMAGE}
+                              className="flex-1 min-w-0 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1F4E3D]"
+                            />
+                            <label className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[42px] bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium rounded-lg cursor-pointer shrink-0 whitespace-nowrap">
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{uploadingFile ? 'Mengunggah...' : 'Unggah Foto Berdua'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  if (!f) return;
+                                  const url = await handleUploadFile(f);
+                                  if (url) {
+                                    setDraftSettings((prev) =>
+                                      prev ? { ...prev, share_image: url } : prev
+                                    );
+                                    await handleSaveSettings({ share_image: url });
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-relaxed">
+                          Tips: Jika Anda baru mengganti foto di atas namun WhatsApp masih menampilkan gambar lama pada tautan yang sama, tambahkan <code className="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">&amp;v=2</code> di belakang tautan atau gunakan tautan unik tamu baru agar WhatsApp memuat ulang foto terbaru.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Mempelai Wanita */}
                     <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-3.5">
@@ -2821,6 +2996,9 @@ export function AdminDashboard({
                                   setDraftSettings((prev) =>
                                     prev ? { ...prev, bride_photo: url } : prev
                                   );
+                                  if (isAutoManagedShareImage(draftSettings.share_image)) {
+                                    await handleComposeCoupleShareImage({ bridePhoto: url }, true);
+                                  }
                                 }
                               }}
                             />
@@ -2899,6 +3077,9 @@ export function AdminDashboard({
                                   setDraftSettings((prev) =>
                                     prev ? { ...prev, groom_photo: url } : prev
                                   );
+                                  if (isAutoManagedShareImage(draftSettings.share_image)) {
+                                    await handleComposeCoupleShareImage({ groomPhoto: url }, true);
+                                  }
                                 }
                               }}
                             />

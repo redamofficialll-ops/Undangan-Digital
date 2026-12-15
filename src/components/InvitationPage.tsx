@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AnimatePresence,
+  MotionConfig,
   motion,
   useReducedMotion,
   useScroll,
@@ -99,101 +100,481 @@ import { computeCountdownParts, parseEventTargetTimestamp } from '../utils/event
 type InvitationSection = 'mempelai' | 'acara' | 'lokasi' | 'galeri' | 'hadiah' | 'rsvp';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
+const EASE_FOLD = [0.4, 0, 0.2, 1] as const;
 
 const SCROLL_VIEWPORT = {
-  once: true,
-  amount: 0.18,
-  margin: '0px 0px -48px 0px',
+  once: false,
+  amount: 0.14,
+  margin: '0px 0px -68px 0px',
+} as const;
+
+const SCROLL_VIEWPORT_TALL = {
+  once: false,
+  amount: 'some',
+  margin: '0px 0px -56px 0px',
 } as const;
 
 const headerStaggerVariants: Variants = {
-  hidden: {},
+  hidden: {
+    transition: {
+      staggerChildren: 0.05,
+      staggerDirection: -1,
+    },
+  },
   visible: {
     transition: {
-      staggerChildren: 0.22,
-      delayChildren: 0.08,
+      staggerChildren: 0.12,
+      delayChildren: 0.03,
+      staggerDirection: 1,
     },
   },
 };
 
-const fadeUpSoft: Variants = {
-  hidden: { opacity: 0, y: 44 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.95, ease: EASE_EDITORIAL },
-  },
-};
+type HeaderPreset = 'arch' | 'curtain' | 'ribbon' | 'crest' | 'seal';
 
-const titleRevealVariants: Variants = {
-  hidden: { opacity: 0, y: 52 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 1.05, ease: EASE_EDITORIAL },
+const headerPresetMap: Record<
+  HeaderPreset,
+  { eyebrow: Variants; title: Variants; subtitle: Variants }
+> = {
+  // Section 1: Silk arch focus pull + horizontal curtain quote
+  arch: {
+    eyebrow: {
+      hidden: { opacity: 0, y: -10, filter: 'blur(2px)', transition: { duration: 0.38, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.72, ease: EASE_EDITORIAL } },
+    },
+    title: {
+      hidden: { opacity: 0, y: 16, scale: 0.985, filter: 'blur(5px)', transition: { duration: 0.44, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transition: { duration: 0.9, ease: EASE_EDITORIAL } },
+    },
+    subtitle: {
+      hidden: {
+        opacity: 0,
+        clipPath: 'inset(0% 18% 0% 18%)',
+        transition: { duration: 0.42, ease: EASE_FOLD },
+      },
+      visible: {
+        opacity: 1,
+        clipPath: 'inset(0% 0% 0% 0%)',
+        transition: { duration: 0.92, ease: EASE_EDITORIAL },
+      },
+    },
+  },
+  // Section 2: Crisp editorial riser curtain
+  curtain: {
+    eyebrow: {
+      hidden: { opacity: 0, y: 12, transition: { duration: 0.36, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.68, ease: EASE_EDITORIAL } },
+    },
+    title: {
+      hidden: {
+        opacity: 0,
+        y: 20,
+        clipPath: 'inset(0% 0% 100% 0%)',
+        transition: { duration: 0.42, ease: EASE_FOLD },
+      },
+      visible: {
+        opacity: 1,
+        y: 0,
+        clipPath: 'inset(0% 0% 0% 0%)',
+        transition: { duration: 0.85, ease: EASE_EDITORIAL },
+      },
+    },
+    subtitle: {
+      hidden: { opacity: 0, y: 12, transition: { duration: 0.36, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.72, ease: EASE_EDITORIAL } },
+    },
+  },
+  // Section 4: Mirror calligraphy glide meeting at center
+  ribbon: {
+    eyebrow: {
+      hidden: { opacity: 0, x: -20, filter: 'blur(2px)', transition: { duration: 0.38, ease: EASE_FOLD } },
+      visible: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.74, ease: EASE_EDITORIAL } },
+    },
+    title: {
+      hidden: { opacity: 0, x: 22, filter: 'blur(4px)', transition: { duration: 0.42, ease: EASE_FOLD } },
+      visible: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.84, ease: EASE_EDITORIAL } },
+    },
+    subtitle: {
+      hidden: { opacity: 0, y: 12, transition: { duration: 0.35, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.68, ease: EASE_EDITORIAL } },
+    },
+  },
+  // Section 5: Soft crest zoom-in settle
+  crest: {
+    eyebrow: {
+      hidden: { opacity: 0, y: -10, transition: { duration: 0.36, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.68, ease: EASE_EDITORIAL } },
+    },
+    title: {
+      hidden: { opacity: 0, scale: 0.94, filter: 'blur(5px)', y: 12, transition: { duration: 0.42, ease: EASE_FOLD } },
+      visible: { opacity: 1, scale: 1, filter: 'blur(0px)', y: 0, transition: { duration: 0.88, ease: EASE_EDITORIAL } },
+    },
+    subtitle: {
+      hidden: { opacity: 0, y: 12, transition: { duration: 0.38, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.74, ease: EASE_EDITORIAL } },
+    },
+  },
+  // Section 6: Royal parchment settle
+  seal: {
+    eyebrow: {
+      hidden: { opacity: 0, y: -8, filter: 'blur(2px)', transition: { duration: 0.36, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.68, ease: EASE_EDITORIAL } },
+    },
+    title: {
+      hidden: { opacity: 0, scale: 1.03, y: -10, filter: 'blur(4px)', transition: { duration: 0.42, ease: EASE_FOLD } },
+      visible: { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.84, ease: EASE_EDITORIAL } },
+    },
+    subtitle: {
+      hidden: { opacity: 0, y: 10, transition: { duration: 0.34, ease: EASE_FOLD } },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.68, ease: EASE_EDITORIAL } },
+    },
   },
 };
 
 const ornamentLineVariants: Variants = {
-  hidden: { opacity: 0, scaleX: 0 },
+  hidden: {
+    opacity: 0,
+    scaleX: 0,
+    transition: { duration: 0.42, ease: EASE_FOLD },
+  },
   visible: {
     opacity: 1,
     scaleX: 1,
-    transition: { duration: 0.95, ease: EASE_EDITORIAL },
+    transition: { duration: 0.85, ease: EASE_EDITORIAL },
   },
 };
 
-const cardRevealVariants: Variants = {
-  hidden: { opacity: 0, y: 64, scale: 0.93 },
-  visible: (colIndex: number = 0) => ({
+const pillPopVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 14,
+    scale: 0.97,
+    transition: { duration: 0.38, ease: EASE_FOLD },
+  },
+  visible: {
     opacity: 1,
     y: 0,
     scale: 1,
+    transition: { duration: 0.72, ease: EASE_EDITORIAL },
+  },
+};
+
+// SECTION 1: Mempelai — Silk Keraton Gate Parting + Arched Portrait Veil
+const coupleWingVariants: Variants = {
+  hidden: (side: 'left' | 'right' = 'left') => ({
+    opacity: 0,
+    x: side === 'left' ? 22 : -22,
+    y: 18,
+    scale: 0.975,
     transition: {
-      duration: 1.05,
-      delay: colIndex * 0.22,
+      duration: 0.48,
+      delay: side === 'left' ? 0.05 : 0,
+      ease: EASE_FOLD,
+      staggerChildren: 0.04,
+      staggerDirection: -1,
+    },
+  }),
+  visible: (side: 'left' | 'right' = 'left') => ({
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.9,
+      delay: side === 'left' ? 0.04 : 0.16,
       ease: EASE_EDITORIAL,
-      staggerChildren: 0.12,
-      delayChildren: colIndex * 0.22 + 0.15,
+      staggerChildren: 0.08,
+      delayChildren: side === 'left' ? 0.14 : 0.24,
+      staggerDirection: 1,
     },
   }),
 };
 
-const cardItemVariants: Variants = {
-  hidden: { opacity: 0, y: 22 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.75, ease: EASE_EDITORIAL },
+const couplePortraitCurtainVariants: Variants = {
+  hidden: {
+    opacity: 0.25,
+    scale: 1.06,
+    clipPath: 'inset(0% 0% 24% 0%)',
+    transition: { duration: 0.48, ease: EASE_FOLD },
   },
-};
-
-const photoSettleVariants: Variants = {
-  hidden: { opacity: 0.3, scale: 1.1 },
   visible: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 1.25, ease: EASE_EDITORIAL },
+    clipPath: 'inset(0% 0% 0% 0%)',
+    transition: { duration: 1.05, ease: EASE_EDITORIAL },
   },
 };
 
+const cardItemVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 12,
+    transition: { duration: 0.34, ease: EASE_FOLD },
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.64, ease: EASE_EDITORIAL },
+  },
+};
+
+// SECTION 2A: Countdown — Champagne Veil Focus Cascade
 const countdownGridContainer: Variants = {
-  hidden: {},
+  hidden: {
+    transition: {
+      staggerChildren: 0.05,
+      staggerDirection: -1,
+    },
+  },
   visible: {
     transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.06,
+      staggerChildren: 0.085,
+      delayChildren: 0.04,
+      staggerDirection: 1,
     },
   },
 };
 
 const countdownDigitItem: Variants = {
-  hidden: { opacity: 0, y: 26, scale: 0.88 },
+  hidden: {
+    opacity: 0,
+    y: 16,
+    scale: 0.95,
+    filter: 'blur(3px)',
+    transition: { duration: 0.38, ease: EASE_FOLD },
+  },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { type: 'spring', stiffness: 280, damping: 22 },
+    filter: 'blur(0px)',
+    transition: { duration: 0.72, ease: EASE_EDITORIAL },
+  },
+};
+
+// SECTION 2B: Jadwal Akad & Resepsi — Opposing Satin Curtain Unroll (top-down & bottom-up)
+const ceremonyRollVariants: Variants = {
+  hidden: (dir: 'down' | 'up' = 'down') => ({
+    opacity: 0,
+    y: dir === 'down' ? -14 : 14,
+    scale: 0.985,
+    clipPath: dir === 'down' ? 'inset(0% 0% 38% 0%)' : 'inset(38% 0% 0% 0%)',
+    transition: {
+      duration: 0.46,
+      delay: dir === 'down' ? 0.05 : 0,
+      ease: EASE_FOLD,
+      staggerChildren: 0.04,
+      staggerDirection: -1,
+    },
+  }),
+  visible: (dir: 'down' | 'up' = 'down') => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    clipPath: 'inset(0% 0% 0% 0%)',
+    transition: {
+      duration: 0.88,
+      delay: dir === 'down' ? 0.04 : 0.16,
+      ease: EASE_EDITORIAL,
+      staggerChildren: 0.08,
+      delayChildren: dir === 'down' ? 0.12 : 0.24,
+      staggerDirection: 1,
+    },
+  }),
+};
+
+// SECTION 3: Peta Lokasi — Editorial Baseline Glide + Architectural Aperture Iris
+const letterpressContainerVariants: Variants = {
+  hidden: {
+    transition: {
+      staggerChildren: 0.05,
+      staggerDirection: -1,
+    },
+  },
+  visible: {
+    transition: {
+      staggerChildren: 0.09,
+      delayChildren: 0.04,
+      staggerDirection: 1,
+    },
+  },
+};
+
+const letterpressItemVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    x: -20,
+    filter: 'blur(3px)',
+    transition: { duration: 0.38, ease: EASE_FOLD },
+  },
+  visible: {
+    opacity: 1,
+    x: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.74, ease: EASE_EDITORIAL },
+  },
+};
+
+const mapIrisRevealVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    scale: 0.965,
+    clipPath: 'inset(8% 8% 8% 8% round 16px)',
+    transition: { duration: 0.48, ease: EASE_FOLD },
+  },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    clipPath: 'inset(0% 0% 0% 0% round 12px)',
+    transition: { duration: 0.95, delay: 0.12, ease: EASE_EDITORIAL },
+  },
+};
+
+// SECTION 4: Galeri Foto — Fine-Art Museum Frame Cascade
+const galleryTileVariants: Variants = {
+  hidden: ({ colIdx, colCount, rowIdx }: { colIdx: number; colCount: number; rowIdx: number }) => {
+    const isLeft = colCount > 1 && colIdx === 0;
+    const isRight = colCount > 1 && colIdx === colCount - 1;
+    return {
+      opacity: 0,
+      x: isLeft ? 16 : isRight ? -16 : 0,
+      y: isLeft || isRight ? 22 : 28,
+      scale: isLeft || isRight ? 0.96 : 0.94,
+      filter: 'blur(3px)',
+      transition: {
+        duration: 0.44,
+        delay: Math.min(rowIdx, 3) * 0.04,
+        ease: EASE_FOLD,
+      },
+    };
+  },
+  visible: ({ colIdx, rowIdx }: { colIdx: number; colCount: number; rowIdx: number }) => ({
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: {
+      duration: 0.84,
+      delay: Math.min(rowIdx, 3) * 0.07 + colIdx * 0.09,
+      ease: EASE_EDITORIAL,
+    },
+  }),
+};
+
+// SECTION 5: Kirim Hadiah — Triptych Stationery Unfold
+const giftDeckVariants: Variants = {
+  hidden: (mod: number = 0) => {
+    const xOffset = mod === 0 ? 18 : mod === 2 ? -18 : 0;
+    return {
+      opacity: 0,
+      x: xOffset,
+      y: mod === 1 ? 24 : 18,
+      scale: 0.97,
+      clipPath: 'inset(0% 0% 16% 0%)',
+      transition: {
+        duration: 0.44,
+        delay: (2 - mod) * 0.05,
+        ease: EASE_FOLD,
+        staggerChildren: 0.04,
+        staggerDirection: -1,
+      },
+    };
+  },
+  visible: (mod: number = 0) => ({
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    clipPath: 'inset(0% 0% 0% 0%)',
+    transition: {
+      duration: 0.86,
+      delay: mod * 0.12,
+      ease: EASE_EDITORIAL,
+      staggerChildren: 0.075,
+      delayChildren: mod * 0.12 + 0.1,
+      staggerDirection: 1,
+    },
+  }),
+};
+
+// SECTION 6: RSVP & Buku Tamu — Velvet Folio Parting + Whisper Alternating Wishes
+const bookSpreadVariants: Variants = {
+  hidden: (side: 'left' | 'right' = 'left') => ({
+    opacity: 0,
+    x: side === 'left' ? 16 : -16,
+    y: 16,
+    scale: 0.975,
+    filter: 'blur(3px)',
+    transition: {
+      duration: 0.46,
+      delay: side === 'left' ? 0.04 : 0,
+      ease: EASE_FOLD,
+    },
+  }),
+  visible: (side: 'left' | 'right' = 'left') => ({
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: {
+      duration: 0.88,
+      delay: side === 'left' ? 0.04 : 0.16,
+      ease: EASE_EDITORIAL,
+    },
+  }),
+};
+
+const wishDominoVariants: Variants = {
+  hidden: (idx: number = 0) => ({
+    opacity: 0,
+    x: idx % 2 === 0 ? -14 : 14,
+    y: 8,
+    filter: 'blur(2px)',
+    transition: { duration: 0.36, ease: EASE_FOLD },
+  }),
+  visible: (idx: number = 0) => ({
+    opacity: 1,
+    x: 0,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: {
+      duration: 0.66,
+      delay: 0.05 * Math.min(idx, 4),
+      ease: EASE_EDITORIAL,
+    },
+  }),
+};
+
+// FOOTER: Unhurried Royal Crest Focus Pull + Pantun Settle
+const ondelSpringVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    scale: 0.92,
+    y: 18,
+    filter: 'blur(4px)',
+    transition: { duration: 0.44, ease: EASE_FOLD },
+  },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.92, ease: EASE_EDITORIAL },
+  },
+};
+
+const footerVerseVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 14,
+    transition: { duration: 0.4, ease: EASE_FOLD },
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.78, ease: EASE_EDITORIAL },
   },
 };
 
@@ -201,11 +582,14 @@ function AnimatedSectionHeader({
   eyebrow,
   title,
   subtitle,
+  variantStyle = 'arch',
 }: {
   eyebrow: string;
   title: string;
   subtitle?: React.ReactNode;
+  variantStyle?: HeaderPreset;
 }) {
+  const preset = headerPresetMap[variantStyle];
   return (
     <motion.div
       variants={headerStaggerVariants}
@@ -215,13 +599,13 @@ function AnimatedSectionHeader({
       className="text-center max-w-2xl mx-auto space-y-2.5"
     >
       <motion.p
-        variants={fadeUpSoft}
+        variants={preset.eyebrow}
         className="text-[11px] uppercase tracking-[0.22em] text-[#8A6A3E] font-medium"
       >
         {eyebrow}
       </motion.p>
       <motion.h2
-        variants={titleRevealVariants}
+        variants={preset.title}
         className="font-serif text-2xl sm:text-4xl font-semibold text-[#1C1917] tracking-tight"
       >
         {title}
@@ -234,7 +618,7 @@ function AnimatedSectionHeader({
         <BetawiJawaSectionDivider />
       </motion.div>
       {subtitle && (
-        <motion.div variants={fadeUpSoft} className="pt-1">
+        <motion.div variants={preset.subtitle} className="pt-1">
           {subtitle}
         </motion.div>
       )}
@@ -896,7 +1280,7 @@ export function InvitationPage({
               />
             </motion.div>
             <div
-              className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/80"
+              className="absolute inset-0 bg-gradient-to-b from-black/32 via-black/18 to-black/48"
               aria-hidden="true"
             />
 
@@ -907,9 +1291,9 @@ export function InvitationPage({
                   <motion.span
                     key={m.id}
                     animate={{
-                      y: [0, -28, 0],
-                      opacity: [0.22, 0.78, 0.22],
-                      scale: [0.85, 1.25, 0.85],
+                      y: [0, -32, 0],
+                      opacity: [0.25, 0.85, 0.25],
+                      scale: [0.8, 1.3, 0.8],
                     }}
                     transition={{
                       repeat: Infinity,
@@ -917,14 +1301,14 @@ export function InvitationPage({
                       delay: m.delay,
                       ease: 'easeInOut',
                     }}
-                    className="absolute rounded-full bg-[#F5D77F] blur-[1px]"
+                    className="absolute rounded-full bg-[#FFE5A3] blur-[1px]"
                     style={{ left: m.left, top: m.top, width: m.size, height: m.size }}
                   />
                 ))}
               </div>
             )}
 
-            <div className="relative z-10 w-full max-w-lg sm:max-w-xl mx-auto text-center">
+            <div className="relative z-10 w-full max-w-sm sm:max-w-md mx-auto text-center px-3">
               {/* Elevated Architectural Betawi Cover Card */}
               <motion.div
                 animate={
@@ -933,92 +1317,83 @@ export function InvitationPage({
                     : { scale: 1, opacity: 1, y: 0, filter: 'blur(0px)' }
                 }
                 transition={{ duration: 0.45 }}
-                className="bg-gradient-to-b from-[#FBF9F5]/72 via-[#FBF9F5]/52 to-[#FBF9F5]/68 backdrop-blur-sm rounded-2xl p-4 sm:p-7 border border-[#D8CFC0]/65 shadow-2xl overflow-hidden"
+                className="bg-[#FFFDF9]/15 rounded-2xl p-4 sm:p-6 border border-white/60 shadow-[0_24px_60px_rgba(0,0,0,0.2)] overflow-hidden relative"
               >
-                <div className="border border-[#8A6A3E]/35 rounded-xl overflow-hidden">
-                  <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-65" />
-                  <div className="px-3.5 py-4 sm:px-8 sm:py-6 space-y-5">
+                {/* Subtle Gold Inner Glow Border */}
+                <div className="absolute inset-1 rounded-xl border border-[#D4AF37]/40 pointer-events-none" />
+
+                <div className="border border-[#D4AF37]/50 rounded-xl overflow-hidden bg-[#FAF7F2]/72 shadow-xl">
+                  <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-75" />
+                  <div className="px-3.5 py-4 sm:px-6 sm:py-5 space-y-4">
                     <div className="flex flex-col items-center space-y-2">
-                      <BetawiJawaOndelPair className="w-28 h-14 text-[#8A6A3E]" />
-                      <p className="text-[10px] sm:text-xs tracking-[0.24em] uppercase text-[#8A6A3E] font-medium">
-                        Walimatul &apos;Urs · Adat Betawi &amp; Jawa
-                      </p>
+                      <BetawiJawaOndelPair className="w-24 h-12 text-[#74562E] drop-shadow-[0_1px_3px_rgba(255,255,255,0.8)]" />
+                      <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#1F4E3D]/12 border border-[#1F4E3D]/25">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+                        <p className="text-[10px] tracking-[0.24em] uppercase text-[#1F4E3D] font-bold">
+                          Walimatul &apos;Urs
+                        </p>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+                      </div>
+
                       <h1
                         onClick={handleSecretCoupleTap}
-                        className={`font-serif font-medium tracking-tight leading-[1.12] text-[#1C1917] select-none ${
+                        className={`font-serif font-bold tracking-tight leading-[1.08] text-[#1C1917] drop-shadow-[0_1px_6px_rgba(255,255,255,0.9)] select-none ${
                           (settings.couple_title || '').length > 26
-                            ? 'text-2xl sm:text-4xl text-balance'
-                            : 'text-[clamp(1.35rem,6vw,2.5rem)] whitespace-nowrap'
+                            ? 'text-xl sm:text-3xl text-balance'
+                            : 'text-[clamp(1.3rem,5.5vw,2.25rem)] whitespace-nowrap'
                         }`}
                       >
                         {settings.couple_title}
                       </h1>
-                      <p className="text-xs sm:text-sm text-[#57534E] tracking-wide pt-0.5">
+                      <p className="text-xs font-semibold text-[#292524] tracking-wide drop-shadow-[0_1px_4px_rgba(255,255,255,0.85)]">
                         {settings.akad_date_label}
-                        <span aria-hidden="true" className="mx-2">·</span>
-                        {settings.resepsi_venue}
                       </p>
                     </div>
 
                     {/* Personalized Guest Frame */}
-                    <div className="pt-4 border-t border-[#E6DFD3]">
-                      <div className="flex items-center justify-center gap-3 mb-2">
-                        <span className="h-px w-7 bg-[#8A6A3E]/50" aria-hidden="true" />
-                        <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-[#8A6A3E] font-medium">
-                          Undangan Khusus Untuk
-                        </p>
-                        <span className="h-px w-7 bg-[#8A6A3E]/50" aria-hidden="true" />
-                      </div>
-
-                      <p className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] break-words">
+                    <div className="pt-3 border-t border-[#8A6A3E]/30">
+                      <p className="text-[10px] uppercase tracking-[0.22em] text-[#74562E] font-bold mb-1 drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)]">
+                        Kepada Yth. Bapak/Ibu/Saudara/i
+                      </p>
+                      <p className="font-serif text-xl sm:text-2xl font-bold text-[#1C1917] drop-shadow-[0_1px_6px_rgba(255,255,255,0.9)] break-words">
                         {displayGuestName || 'Tamu Undangan Terhormat'}
                       </p>
-
-                      {initialGuest?.group_name && (
-                        <p className="text-xs text-[#57534E] mt-1.5">
-                          Tamu {initialGuest.group_name}
-                          {initialGuest.rsvp_status === 'attending'
-                            ? ` · Terkonfirmasi Hadir (${initialGuest.pax_count} orang)`
-                            : initialGuest.rsvp_status === 'not_attending'
-                            ? ' · Berhalangan Hadir'
-                            : ''}
-                        </p>
-                      )}
                     </div>
 
                     <button
                       type="button"
                       disabled={isOpening}
                       onClick={handleOpenInvitation}
-                      className="w-full min-h-[48px] px-6 py-3 bg-[#1F4E3D] hover:bg-[#163A2D] active:scale-[0.99] disabled:opacity-95 text-white text-sm font-medium rounded-xl transition-all cursor-pointer inline-flex items-center justify-center gap-2.5 shadow-sm overflow-hidden"
+                      className="w-full min-h-[46px] px-5 py-3 bg-gradient-to-r from-[#1F4E3D] via-[#163A2D] to-[#1F4E3D] hover:from-[#163A2D] hover:to-[#112E23] active:scale-[0.99] disabled:opacity-95 text-white text-xs sm:text-sm font-semibold tracking-wide rounded-xl transition-all cursor-pointer inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/25 border border-emerald-400/30 overflow-hidden group"
                     >
                       {isOpening ? (
                         <>
                           <Sparkles className="w-4 h-4 text-[#F5D77F] animate-spin" />
-                          <span className="font-serif italic tracking-wide text-white">Membuka Palang Pintu...</span>
+                          <span className="font-serif italic tracking-wide text-white">Membuka...</span>
                         </>
                       ) : (
                         <>
-                          <MailOpen className="w-4 h-4 shrink-0" />
+                          <MailOpen className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
                           <span>Buka Undangan</span>
                         </>
                       )}
                     </button>
                   </div>
-                  <BetawiJawaGigiBalangStrip flip shimmer opacityClass="opacity-65" />
+                  <BetawiJawaGigiBalangStrip flip shimmer opacityClass="opacity-75" />
                 </div>
               </motion.div>
             </div>
           </motion.section>
         ) : (
           /* OPENED CONTINUOUS-SCROLL INTERACTIVE WORKSPACE */
-          <motion.div
-            key="opened-workspace"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
-            className="w-full relative"
-          >
+          <MotionConfig reducedMotion="user">
+            <motion.div
+              key="opened-workspace"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
+              className="w-full relative"
+            >
             {/* Subtle Betawi Batik Tumpal & Bunga Tanjung Canvas Across Whole Page */}
             <BetawiJawaBatikBackdrop />
 
@@ -1097,6 +1472,7 @@ export function InvitationPage({
                 {/* SECTION 1: MEMPELAI & DOA PEMBUKA */}
                 <section className="space-y-10 sm:space-y-12">
                   <AnimatedSectionHeader
+                    variantStyle="arch"
                     eyebrow="Bismillahirrahmanirrahim · Adat Betawi & Jawa"
                     title="Mempelai Berbahagia"
                     subtitle={
@@ -1109,16 +1485,16 @@ export function InvitationPage({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                     <motion.article
-                      custom={0}
-                      variants={cardRevealVariants}
+                      custom="left"
+                      variants={coupleWingVariants}
                       initial="hidden"
                       whileInView="visible"
-                      viewport={SCROLL_VIEWPORT}
+                      viewport={SCROLL_VIEWPORT_TALL}
                       whileHover={{ y: -4, transition: { duration: 0.25, ease: 'easeOut' } }}
                       className="flex flex-col sm:flex-row md:flex-col bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-t-[120px] sm:rounded-t-2xl md:rounded-t-[140px] rounded-b-xl overflow-hidden shadow-xs"
                     >
                       <motion.div
-                        variants={photoSettleVariants}
+                        variants={couplePortraitCurtainVariants}
                         className="aspect-[4/3] sm:w-44 md:w-full md:aspect-[16/10] shrink-0 overflow-hidden bg-[#EFEAE0]"
                       >
                         <ResilientImage
@@ -1153,16 +1529,16 @@ export function InvitationPage({
                     </motion.article>
 
                     <motion.article
-                      custom={1}
-                      variants={cardRevealVariants}
+                      custom="right"
+                      variants={coupleWingVariants}
                       initial="hidden"
                       whileInView="visible"
-                      viewport={SCROLL_VIEWPORT}
+                      viewport={SCROLL_VIEWPORT_TALL}
                       whileHover={{ y: -4, transition: { duration: 0.25, ease: 'easeOut' } }}
                       className="flex flex-col sm:flex-row md:flex-col bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-t-[120px] sm:rounded-t-2xl md:rounded-t-[140px] rounded-b-xl overflow-hidden shadow-xs"
                     >
                       <motion.div
-                        variants={photoSettleVariants}
+                        variants={couplePortraitCurtainVariants}
                         className="aspect-[4/3] sm:w-44 md:w-full md:aspect-[16/10] shrink-0 overflow-hidden bg-[#EFEAE0]"
                       >
                         <ResilientImage
@@ -1201,6 +1577,7 @@ export function InvitationPage({
                 {/* SECTION 2: COUNTDOWN & JADWAL ACARA */}
                 <section className="space-y-10 sm:space-y-12">
                   <AnimatedSectionHeader
+                    variantStyle="curtain"
                     eyebrow="Menuju Hari Bahagia · Palang Pintu & Akad"
                     title="Rangkaian Acara Pernikahan"
                   />
@@ -1248,13 +1625,13 @@ export function InvitationPage({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                     <motion.div
-                      custom={0}
-                      variants={cardRevealVariants}
+                      custom="down"
+                      variants={ceremonyRollVariants}
                       initial="hidden"
                       whileInView="visible"
-                      viewport={SCROLL_VIEWPORT}
+                      viewport={SCROLL_VIEWPORT_TALL}
                       whileHover={{ y: -3, transition: { duration: 0.22, ease: 'easeOut' } }}
-                      className="bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-xl overflow-hidden shadow-xs"
+                      className="origin-top bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-xl overflow-hidden shadow-xs"
                     >
                       <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-45" />
                       <div className="p-4 sm:p-6">
@@ -1288,13 +1665,13 @@ export function InvitationPage({
                     </motion.div>
 
                     <motion.div
-                      custom={1}
-                      variants={cardRevealVariants}
+                      custom="up"
+                      variants={ceremonyRollVariants}
                       initial="hidden"
                       whileInView="visible"
-                      viewport={SCROLL_VIEWPORT}
+                      viewport={SCROLL_VIEWPORT_TALL}
                       whileHover={{ y: -3, transition: { duration: 0.22, ease: 'easeOut' } }}
-                      className="bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-xl overflow-hidden shadow-xs"
+                      className="origin-bottom bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-xl overflow-hidden shadow-xs"
                     >
                       <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-45" />
                       <div className="p-4 sm:p-6">
@@ -1329,7 +1706,7 @@ export function InvitationPage({
                   </div>
 
                   <motion.div
-                    variants={fadeUpSoft}
+                    variants={pillPopVariants}
                     initial="hidden"
                     whileInView="visible"
                     viewport={SCROLL_VIEWPORT}
@@ -1349,20 +1726,20 @@ export function InvitationPage({
                 {/* SECTION 3: PETA LOKASI */}
                 <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
                   <motion.div
-                    variants={headerStaggerVariants}
+                    variants={letterpressContainerVariants}
                     initial="hidden"
                     whileInView="visible"
                     viewport={SCROLL_VIEWPORT}
                     className="lg:col-span-5 space-y-4"
                   >
                     <motion.p
-                      variants={fadeUpSoft}
+                      variants={letterpressItemVariants}
                       className="text-[11px] uppercase tracking-[0.22em] text-[#8A6A3E] font-medium"
                     >
                       Peta Lokasi Majelis
                     </motion.p>
                     <motion.h2
-                      variants={titleRevealVariants}
+                      variants={letterpressItemVariants}
                       className="font-serif text-3xl sm:text-4xl font-semibold text-[#1C1917] text-balance"
                     >
                       {settings.resepsi_venue}
@@ -1375,12 +1752,12 @@ export function InvitationPage({
                       <BetawiJawaSectionDivider className="mx-0 w-36" />
                     </motion.div>
                     <motion.p
-                      variants={fadeUpSoft}
+                      variants={letterpressItemVariants}
                       className="text-sm sm:text-base text-[#57534E] leading-relaxed"
                     >
                       {settings.venue_address}
                     </motion.p>
-                    <motion.div variants={fadeUpSoft} className="pt-1">
+                    <motion.div variants={letterpressItemVariants} className="pt-1">
                       <a
                         href={safeDirectionsHref}
                         target="_blank"
@@ -1395,11 +1772,10 @@ export function InvitationPage({
                   </motion.div>
 
                   <motion.div
-                    custom={1}
-                    variants={cardRevealVariants}
+                    variants={mapIrisRevealVariants}
                     initial="hidden"
                     whileInView="visible"
-                    viewport={SCROLL_VIEWPORT}
+                    viewport={SCROLL_VIEWPORT_TALL}
                     className="lg:col-span-7"
                   >
                     <div className="w-full h-64 sm:h-88 lg:h-[380px] rounded-xl overflow-hidden border border-[#E6DFD3] bg-[#F3EFE7] shadow-xs">
@@ -1417,6 +1793,7 @@ export function InvitationPage({
                 {/* SECTION 4: GALERI FOTO */}
                 <section className="space-y-10 sm:space-y-12">
                   <AnimatedSectionHeader
+                    variantStyle="ribbon"
                     eyebrow="Arsip Kenangan"
                     title="Galeri Momen Kebersamaan"
                   />
@@ -1440,10 +1817,15 @@ export function InvitationPage({
                         >
                           {galleryColumns.map((colItems, colIdx) => (
                             <div key={colIdx} className="flex flex-col gap-2.5 sm:gap-3.5 min-w-0">
-                              {colItems.map(({ item, idx }) => (
-                                <figure
+                              {colItems.map(({ item, idx }, rowIdx) => (
+                                <motion.figure
                                   key={item.id}
-                                  className="group relative w-full overflow-hidden rounded-xl border border-[#E6DFD3] bg-[#EAE3D5] shadow-2xs"
+                                  custom={{ colIdx, colCount: galleryColCount, rowIdx }}
+                                  variants={galleryTileVariants}
+                                  initial="hidden"
+                                  whileInView="visible"
+                                  viewport={SCROLL_VIEWPORT_TALL}
+                                  className="group relative w-full min-h-[90px] overflow-hidden rounded-xl border border-[#E6DFD3] bg-[#EAE3D5] shadow-2xs"
                                 >
                                   <button
                                     type="button"
@@ -1459,7 +1841,7 @@ export function InvitationPage({
                                     />
                                     <div className="absolute inset-0 ring-1 ring-inset ring-white/20 rounded-xl pointer-events-none" />
                                   </button>
-                                </figure>
+                                </motion.figure>
                               ))}
                             </div>
                           ))}
@@ -1474,6 +1856,7 @@ export function InvitationPage({
                 {giftAccounts.length > 0 && (
                   <section className="space-y-10 sm:space-y-12">
                     <AnimatedSectionHeader
+                      variantStyle="crest"
                       eyebrow="Tanda Kasih"
                       title="Kirim Hadiah Pernikahan"
                       subtitle={
@@ -1485,14 +1868,16 @@ export function InvitationPage({
                     />
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-                      {giftAccounts.map((acc, idx) => (
+                      {giftAccounts.map((acc, idx) => {
+                        const mod = idx % 3;
+                        return (
                         <motion.div
                           key={acc.id}
-                          custom={idx % 3}
-                          variants={cardRevealVariants}
+                          custom={mod}
+                          variants={giftDeckVariants}
                           initial="hidden"
                           whileInView="visible"
-                          viewport={SCROLL_VIEWPORT}
+                          viewport={SCROLL_VIEWPORT_TALL}
                           whileHover={{ y: -3, transition: { duration: 0.22, ease: 'easeOut' } }}
                           className="bg-[#F3EFE7]/80 border border-[#E6DFD3] rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"
                         >
@@ -1564,11 +1949,12 @@ export function InvitationPage({
                           </motion.button>
                           </div>
                         </motion.div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     <motion.div
-                      variants={fadeUpSoft}
+                      variants={pillPopVariants}
                       initial="hidden"
                       whileInView="visible"
                       viewport={SCROLL_VIEWPORT}
@@ -1705,6 +2091,7 @@ export function InvitationPage({
                 {/* SECTION 6: RSVP & BUKU TAMU REAL-TIME */}
                 <section className="space-y-10 sm:space-y-12 pb-8">
                   <AnimatedSectionHeader
+                    variantStyle="seal"
                     eyebrow="Konfirmasi & Doa Restu"
                     title="Kehadiran & Buku Tamu"
                     subtitle={
@@ -1717,13 +2104,13 @@ export function InvitationPage({
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* RSVP Form */}
                     <motion.form
-                      custom={0}
-                      variants={cardRevealVariants}
+                      custom="left"
+                      variants={bookSpreadVariants}
                       initial="hidden"
                       whileInView="visible"
-                      viewport={SCROLL_VIEWPORT}
+                      viewport={SCROLL_VIEWPORT_TALL}
                       onSubmit={handleSubmitRsvp}
-                      className="lg:col-span-5 bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-xl overflow-hidden shadow-2xs"
+                      className="origin-right lg:col-span-5 bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-xl overflow-hidden shadow-2xs"
                     >
                       <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-40" />
                       <div className="p-5 space-y-3.5">
@@ -1859,12 +2246,12 @@ export function InvitationPage({
 
                         {/* Real-Time Guestbook */}
                         <motion.div
-                          custom={1}
-                          variants={cardRevealVariants}
+                          custom="right"
+                          variants={bookSpreadVariants}
                           initial="hidden"
                           whileInView="visible"
-                          viewport={SCROLL_VIEWPORT}
-                          className="lg:col-span-7 space-y-4"
+                          viewport={SCROLL_VIEWPORT_TALL}
+                          className="origin-left lg:col-span-7 space-y-4"
                         >
                           <form
                             onSubmit={handleSubmitQuickWish}
@@ -1921,14 +2308,11 @@ export function InvitationPage({
                                 {(showAllWishes ? guestbook : guestbook.slice(0, 5)).map((item, idx) => (
                                   <motion.article
                                     key={item.id}
-                                    initial={{ opacity: 0, y: 14 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true, amount: 0.15 }}
-                                    transition={{
-                                      duration: 0.48,
-                                      delay: 0.06 * Math.min(idx, 5),
-                                      ease: EASE_EDITORIAL,
-                                    }}
+                                    custom={idx}
+                                    variants={wishDominoVariants}
+                                    initial="hidden"
+                                    whileInView="visible"
+                                    viewport={{ once: false, amount: 'some', margin: '0px 0px -36px 0px' }}
                                     className="pb-3 border-b border-[#E6DFD3] last:border-b-0"
                                   >
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#57534E] mb-1">
@@ -1973,23 +2357,23 @@ export function InvitationPage({
                       viewport={SCROLL_VIEWPORT}
                       className="pt-12 pb-8 border-t border-[#E6DFD3] text-center space-y-4 bg-[#FBF9F5] relative overflow-hidden"
                     >
-                      <motion.div variants={fadeUpSoft} className="flex justify-center">
+                      <motion.div variants={ondelSpringVariants} className="flex justify-center">
                         <BetawiJawaOndelPair className="w-32 h-16 text-[#8A6A3E]" />
                       </motion.div>
                       <motion.p
-                        variants={fadeUpSoft}
+                        variants={footerVerseVariants}
                         className="text-[11px] uppercase tracking-[0.22em] text-[#8A6A3E]"
                       >
                         Terima Kasih Atas Doa &amp; Kehadiran Anda
                       </motion.p>
                       <motion.p
-                        variants={titleRevealVariants}
+                        variants={ondelSpringVariants}
                         className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917]"
                       >
                         {settings.couple_title}
                       </motion.p>
                       <motion.p
-                        variants={fadeUpSoft}
+                        variants={footerVerseVariants}
                         className="max-w-lg mx-auto font-serif italic text-xs sm:text-sm text-[#57534E] leading-relaxed px-4 pb-6"
                       >
                         “Bunga melati harum di taman, mekar berseri di tanah Betawi · Doa restu tuan dan puan, jadi berkah langkah kami berdua nanti.”
@@ -2019,6 +2403,7 @@ export function InvitationPage({
                   )}
                 </AnimatePresence>
               </motion.div>
+            </MotionConfig>
         )}
       </AnimatePresence>
 

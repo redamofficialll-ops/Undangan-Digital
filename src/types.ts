@@ -10,6 +10,7 @@ export interface WeddingSettings {
   groom_photo: string;
   hero_image: string;
   hero_video_url: string;
+  share_image?: string;
   opening_quote: string;
   quote_source: string;
   event_date_iso: string;

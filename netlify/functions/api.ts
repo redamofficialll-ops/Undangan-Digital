@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Config, Context } from '@netlify/functions';
 import { getStore } from '@netlify/blobs';
+import { DEFAULT_COUPLE_SHARE_IMAGE, injectOgMetaTags } from '../../src/utils/ogHtml';
 
 type RsvpStatus = 'pending' | 'attending' | 'not_attending';
 type GiftAccountType = 'bank' | 'ewallet' | 'address';
@@ -18,6 +19,7 @@ interface WeddingSettingsInternal {
   groom_photo: string;
   hero_image: string;
   hero_video_url: string;
+  share_image: string;
   opening_quote: string;
   quote_source: string;
   event_date_iso: string;
@@ -165,6 +167,7 @@ function createInitialDb(): WeddingDatabase {
       groom_photo: '/src/assets/images/couple_portrait_groom_1795534645670.jpg',
       hero_image: DEFAULT_HERO_IMAGE,
       hero_video_url: '',
+      share_image: DEFAULT_COUPLE_SHARE_IMAGE,
       opening_quote:
         'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup dari jenismu sendiri, supaya kamu merasa tenteram kepadanya, dan dijadikan-Nya di antaramu rasa kasih dan sayang.',
       quote_source: 'QS. Ar-Rum: 21',
@@ -388,6 +391,10 @@ function normalizeDb(db: WeddingDatabase): { db: WeddingDatabase; changed: boole
   const s = db.settings as WeddingSettingsInternal;
   if (typeof s.hero_video_url !== 'string') {
     s.hero_video_url = '';
+    changed = true;
+  }
+  if (typeof s.share_image !== 'string' || !s.share_image.trim()) {
+    s.share_image = DEFAULT_COUPLE_SHARE_IMAGE;
     changed = true;
   }
   if (typeof s.apps_script_url !== 'string') {
@@ -820,8 +827,71 @@ export default async (req: Request, context: Context): Promise<Response> => {
   const pathname = url.pathname.replace(/^\/\.netlify\/functions\/api(?=\/|$)/, '') || '/';
   const method = req.method.toUpperCase();
 
+  // Dynamic OpenGraph HTML on root path so WhatsApp/social scrapers see the live couple photo
+  if ((method === 'GET' || method === 'HEAD') && pathname === '/') {
+    const db = await loadDb();
+    const origin = getOriginFromReq(req, context) || url.origin;
+    const slug = (url.searchParams.get('tamu') || '').trim();
+    const adHocName = (url.searchParams.get('to') || '').trim();
+    let guestName = adHocName;
+    if (slug) {
+      const guest = db.guests.find((g) => g.slug === slug);
+      if (guest?.name) guestName = guest.name;
+    }
+
+    let baseHtml = '';
+    const candidatePaths = [
+      path.resolve(process.cwd(), 'dist', 'index.html'),
+      path.resolve(process.cwd(), 'index.html'),
+    ];
+    for (const candidate of candidatePaths) {
+      try {
+        if (fs.existsSync(candidate)) {
+          baseHtml = fs.readFileSync(candidate, 'utf8');
+          break;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+
+    if (!baseHtml && origin) {
+      try {
+        const staticRes = await fetch(new URL('/index.html', origin).toString());
+        if (staticRes.ok) {
+          baseHtml = await staticRes.text();
+        }
+      } catch {
+        // fall through to minimal shell
+      }
+    }
+
+    if (!baseHtml) {
+      baseHtml = `<!doctype html><html lang="id"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><!-- OG_META_START --><!-- OG_META_END --></head><body><div id="root"></div></body></html>`;
+    }
+
+    const requestUrl = `${origin}${url.pathname}${url.search}`;
+    const isAdminRoute =
+      url.searchParams.get('mode') === 'admin' || url.searchParams.get('mode') === 'mempelai';
+    const injectedHtml = injectOgMetaTags(baseHtml, {
+      origin,
+      requestUrl,
+      settings: getPublicSettings(db),
+      guestName: guestName || null,
+      isAdminRoute,
+    });
+
+    return new Response(method === 'HEAD' ? null : injectedHtml, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache, max-age=0, must-revalidate',
+      },
+    });
+  }
+
   // Serve uploaded media files
-  if (method === 'GET' && pathname.startsWith('/uploads/')) {
+  if ((method === 'GET' || method === 'HEAD') && pathname.startsWith('/uploads/')) {
     const rawName = decodeURIComponent(pathname.slice('/uploads/'.length));
     if (!rawName || rawName.includes('..') || rawName.includes('/') || rawName.includes('\\')) {
       return json({ error: 'Nama berkas tidak valid' }, 400);
@@ -835,10 +905,12 @@ export default async (req: Request, context: Context): Promise<Response> => {
             typeof res.metadata?.contentType === 'string'
               ? res.metadata.contentType
               : 'application/octet-stream';
-          return new Response(res.data, {
+          const byteLen = res.data.byteLength;
+          return new Response(method === 'HEAD' ? null : res.data, {
             status: 200,
             headers: {
               'Content-Type': contentType,
+              'Content-Length': String(byteLen),
               'Cache-Control': 'public, max-age=31536000, immutable',
             },
           });
@@ -861,10 +933,11 @@ export default async (req: Request, context: Context): Promise<Response> => {
           // ignore
         }
       }
-      return new Response(buf, {
+      return new Response(method === 'HEAD' ? null : buf, {
         status: 200,
         headers: {
           'Content-Type': contentType,
+          'Content-Length': String(buf.byteLength),
           'Cache-Control': 'public, max-age=31536000, immutable',
         },
       });
@@ -1199,6 +1272,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
         'groom_photo',
         'hero_image',
         'hero_video_url',
+        'share_image',
         'map_embed_url',
         'map_directions_url',
         'music_url',
@@ -1276,6 +1350,10 @@ export default async (req: Request, context: Context): Promise<Response> => {
           typeof body.hero_video_url === 'string'
             ? body.hero_video_url.trim()
             : current.hero_video_url || '',
+        share_image:
+          typeof body.share_image === 'string'
+            ? body.share_image.trim() || DEFAULT_COUPLE_SHARE_IMAGE
+            : current.share_image || DEFAULT_COUPLE_SHARE_IMAGE,
         opening_quote:
           typeof body.opening_quote === 'string'
             ? body.opening_quote.trim().slice(0, 500)
@@ -1828,5 +1906,5 @@ export default async (req: Request, context: Context): Promise<Response> => {
 };
 
 export const config: Config = {
-  path: ['/api/*', '/uploads/*'],
+  path: ['/', '/api/*', '/uploads/*'],
 };

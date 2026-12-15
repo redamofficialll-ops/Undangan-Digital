@@ -8,6 +8,7 @@
 
 [functions]
   node_bundler = "esbuild"
+  included_files = ["dist/index.html"]
 
 [[redirects]]
   from = "/*"

@@ -208,11 +208,38 @@ function AppContent() {
   }, [handleSwitchMode]);
 
   useEffect(() => {
+    const coupleTitle = (bundle?.settings?.couple_title || '').trim();
+    const guestName = (bundle?.guest?.name || adHocGuestName || '').trim();
     document.title =
       mode === 'admin'
         ? 'Portal Mempelai — Ojak & Dea By YouthCreative'
-        : 'Ojak & Dea By YouthCreative';
-  }, [mode]);
+        : guestName && coupleTitle
+          ? `Kepada Yth. ${guestName} — Undangan ${coupleTitle}`
+          : 'Ojak & Dea By YouthCreative';
+
+    if (bundle?.settings && mode !== 'admin') {
+      const s = bundle.settings;
+      const origin = window.location.origin.replace(/\/+$/, '');
+      const rawImg = (s.share_image || s.hero_image || s.bride_photo || '').trim();
+      const absImg = rawImg
+        ? /^https?:\/\//i.test(rawImg)
+          ? rawImg
+          : `${origin}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
+        : '';
+      const setMeta = (selector: string, content: string) => {
+        if (!content) return;
+        const el = document.querySelector<HTMLMetaElement>(selector);
+        if (el) el.setAttribute('content', content);
+      };
+      setMeta('meta[property="og:title"]', document.title);
+      setMeta('meta[name="twitter:title"]', document.title);
+      if (absImg) {
+        setMeta('meta[property="og:image"]', absImg);
+        setMeta('meta[name="twitter:image"]', absImg);
+      }
+      setMeta('meta[property="og:url"]', window.location.href);
+    }
+  }, [mode, bundle?.settings, bundle?.guest?.name, adHocGuestName]);
 
   if (mode === 'admin') {
     return (
