@@ -80,6 +80,7 @@ import {
   GuestbookEntry,
   GuestStats,
   GalleryItem,
+  LoveStoryItem,
   RsvpStatus,
   WeddingSettings,
 } from '../types';
@@ -91,13 +92,49 @@ import {
   BetawiJawaGigiBalangStrip,
   BetawiJawaKembangKelapa,
   BetawiJawaOndelPair,
+  BetawiJawaPortraitFrame,
   BetawiJawaSectionDivider,
 } from './BetawiOrnaments';
 import { downloadCalendarIcs } from '../services/exportData';
 import { weddingAudio } from '../services/audioEngine';
 import { computeCountdownParts, parseEventTargetTimestamp } from '../utils/eventDate';
 
-type InvitationSection = 'mempelai' | 'acara' | 'lokasi' | 'galeri' | 'hadiah' | 'rsvp';
+type InvitationSection = 'mempelai' | 'cerita' | 'acara' | 'lokasi' | 'galeri' | 'hadiah' | 'rsvp';
+
+const DEFAULT_STORIES: LoveStoryItem[] = [
+  {
+    id: 1,
+    date_label: 'Juni 2021 · Pertemuan Pertama',
+    title: 'Awal Berjumpa di Bawah Teduhnya Jakarta',
+    story: 'Di bawah rindangnya pepohonan kota dan derap langkah kesibukan Jakarta, takdir mempertemukan kami dalam sebuah perjumpaan sederhana yang bersemi menjadi cerita penuh kehangatan.',
+    image_url: '/src/assets/images/story_awal_berjumpa_1797357444991.jpg',
+    sort_order: 1,
+  },
+  {
+    id: 2,
+    date_label: 'Oktober 2023 · Menjalin Kasih',
+    title: 'Dua Hati Menyatukan Dua Budaya',
+    story: 'Menemukan keselarasan rasa antara kehangatan tradisi Betawi dan keluhuran budi pekerti adat Jawa. Belajar saling memahami, bertumbuh bersama, dan meyakini bahwa cinta adalah rumah tempat kami berpulang.',
+    image_url: '/src/assets/images/gallery_prewed_garden_1795534646462.jpg',
+    sort_order: 2,
+  },
+  {
+    id: 3,
+    date_label: 'Februari 2026 · Mengikat Janji',
+    title: 'Lamaran Khidmat & Restu Dua Keluarga',
+    story: 'Dengan niat tulus dan restu kedua orang tua, cincin pertunangan disematkan di hadapan keluarga besar sebagai tanda komitmen suci melangkah menuju ikatan pernikahan.',
+    image_url: '/src/assets/images/story_lamaran_cincin_1797357445172.jpg',
+    sort_order: 3,
+  },
+  {
+    id: 4,
+    date_label: 'Desember 2026 · Menuju Pelaminan',
+    title: 'Bismillah Mengarungi Bahtera Bahagia',
+    story: 'Kini saatnya kami menyempurnakan separuh agama dalam ikatan suci pernikahan. Mohon doa restu dari segenap keluarga, sahabat, dan kerabat tercinta untuk langkah awal kami berdua.',
+    image_url: '/src/assets/images/hero_wedding_arch_1795534646662.jpg',
+    sort_order: 4,
+  },
+];
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 const EASE_FOLD = [0.4, 0, 0.2, 1] as const;
@@ -629,6 +666,7 @@ function AnimatedSectionHeader({
 interface InvitationPageProps {
   settings: WeddingSettings;
   gallery: GalleryItem[];
+  stories?: LoveStoryItem[];
   guestbook: GuestbookEntry[];
   giftAccounts: GiftAccount[];
   stats: GuestStats;
@@ -709,6 +747,7 @@ function formatSafeDate(value: string): string {
 export function InvitationPage({
   settings,
   gallery,
+  stories,
   guestbook,
   giftAccounts,
   stats: _stats,
@@ -718,6 +757,9 @@ export function InvitationPage({
   onWishCreated,
   onOpenAdmin,
 }: InvitationPageProps) {
+  const activeStories = useMemo(() => {
+    return stories && stories.length > 0 ? stories : DEFAULT_STORIES;
+  }, [stories]);
   const shouldReduceMotion = useReducedMotion();
   const [opened, setOpened] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
@@ -882,6 +924,7 @@ export function InvitationPage({
   const sections = useMemo(() => {
     const list: { id: InvitationSection; label: string; shortLabel: string; icon: React.ReactNode }[] = [
       { id: 'mempelai', label: 'Mempelai', shortLabel: 'Mempelai', icon: <Users className="w-4 h-4" /> },
+      { id: 'cerita', label: 'Cerita Cinta', shortLabel: 'Kisah', icon: <Heart className="w-4 h-4" /> },
       { id: 'acara', label: 'Rincian Acara', shortLabel: 'Acara', icon: <CalendarHeart className="w-4 h-4" /> },
       { id: 'lokasi', label: 'Peta Lokasi', shortLabel: 'Lokasi', icon: <MapPin className="w-4 h-4" /> },
       { id: 'galeri', label: 'Galeri Foto', shortLabel: 'Galeri', icon: <ImageIcon className="w-4 h-4" /> },
@@ -1317,27 +1360,24 @@ export function InvitationPage({
                     : { scale: 1, opacity: 1, y: 0, filter: 'blur(0px)' }
                 }
                 transition={{ duration: 0.45 }}
-                className="bg-[#FFFDF9]/15 rounded-2xl p-4 sm:p-6 border border-white/60 shadow-[0_24px_60px_rgba(0,0,0,0.2)] overflow-hidden relative"
+                className="bg-transparent rounded-2xl p-4 sm:p-6 overflow-hidden relative"
               >
-                {/* Subtle Gold Inner Glow Border */}
-                <div className="absolute inset-1 rounded-xl border border-[#D4AF37]/40 pointer-events-none" />
-
-                <div className="border border-[#D4AF37]/50 rounded-xl overflow-hidden bg-[#FAF7F2]/72 shadow-xl">
-                  <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-75" />
+                <div className="border border-[#D4AF37]/50 rounded-xl overflow-hidden bg-black/28 backdrop-blur-[3px] shadow-2xl">
+                  <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-85" />
                   <div className="px-3.5 py-4 sm:px-6 sm:py-5 space-y-4">
                     <div className="flex flex-col items-center space-y-2">
-                      <BetawiJawaOndelPair className="w-24 h-12 text-[#74562E] drop-shadow-[0_1px_3px_rgba(255,255,255,0.8)]" />
-                      <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#1F4E3D]/12 border border-[#1F4E3D]/25">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
-                        <p className="text-[10px] tracking-[0.24em] uppercase text-[#1F4E3D] font-bold">
+                      <BetawiJawaOndelPair className="w-24 h-12 text-[#F5D77F] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
+                      <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/40 border border-[#D4AF37]/35">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
+                        <p className="text-[10px] tracking-[0.24em] uppercase text-[#F5D77F] font-bold drop-shadow-sm">
                           Walimatul &apos;Urs
                         </p>
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
                       </div>
 
                       <h1
                         onClick={handleSecretCoupleTap}
-                        className={`font-serif font-bold tracking-tight leading-[1.08] text-[#1C1917] drop-shadow-[0_1px_6px_rgba(255,255,255,0.9)] select-none ${
+                        className={`font-serif font-bold tracking-tight leading-[1.08] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] select-none ${
                           (settings.couple_title || '').length > 26
                             ? 'text-xl sm:text-3xl text-balance'
                             : 'text-[clamp(1.3rem,5.5vw,2.25rem)] whitespace-nowrap'
@@ -1345,17 +1385,17 @@ export function InvitationPage({
                       >
                         {settings.couple_title}
                       </h1>
-                      <p className="text-xs font-semibold text-[#292524] tracking-wide drop-shadow-[0_1px_4px_rgba(255,255,255,0.85)]">
+                      <p className="text-xs font-semibold text-white/90 tracking-wide drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
                         {settings.akad_date_label}
                       </p>
                     </div>
 
                     {/* Personalized Guest Frame */}
-                    <div className="pt-3 border-t border-[#8A6A3E]/30">
-                      <p className="text-[10px] uppercase tracking-[0.22em] text-[#74562E] font-bold mb-1 drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)]">
+                    <div className="pt-3 border-t border-white/20">
+                      <p className="text-[10px] uppercase tracking-[0.22em] text-[#F5D77F] font-bold mb-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                         Kepada Yth. Bapak/Ibu/Saudara/i
                       </p>
-                      <p className="font-serif text-xl sm:text-2xl font-bold text-[#1C1917] drop-shadow-[0_1px_6px_rgba(255,255,255,0.9)] break-words">
+                      <p className="font-serif text-xl sm:text-2xl font-bold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] break-words">
                         {displayGuestName || 'Tamu Undangan Terhormat'}
                       </p>
                     </div>
@@ -1473,7 +1513,7 @@ export function InvitationPage({
                 <section className="space-y-10 sm:space-y-12">
                   <AnimatedSectionHeader
                     variantStyle="arch"
-                    eyebrow="Bismillahirrahmanirrahim · Adat Betawi & Jawa"
+                    eyebrow="Bismillahirrahmanirrahim"
                     title="Mempelai Berbahagia"
                     subtitle={
                       <p className="font-serif italic text-sm sm:text-base text-[#57534E] leading-relaxed">
@@ -1483,48 +1523,40 @@ export function InvitationPage({
                     }
                   />
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10 items-stretch">
                     <motion.article
                       custom="left"
                       variants={coupleWingVariants}
                       initial="hidden"
                       whileInView="visible"
                       viewport={SCROLL_VIEWPORT_TALL}
-                      whileHover={{ y: -4, transition: { duration: 0.25, ease: 'easeOut' } }}
-                      className="flex flex-col sm:flex-row md:flex-col bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-t-[120px] sm:rounded-t-2xl md:rounded-t-[140px] rounded-b-xl overflow-hidden shadow-xs"
+                      whileHover={{ y: -6, transition: { duration: 0.3, ease: 'easeOut' } }}
+                      className="flex flex-col bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border-2 border-[#D4AF37]/60 rounded-[2.5rem] p-4 sm:p-5 shadow-[0_20px_48px_rgba(28,25,23,0.08)] relative overflow-hidden group"
                     >
-                      <motion.div
-                        variants={couplePortraitCurtainVariants}
-                        className="aspect-[4/3] sm:w-44 md:w-full md:aspect-[16/10] shrink-0 overflow-hidden bg-[#EFEAE0]"
-                      >
+                      {/* Frame Foto Tradisional Kolaborasi Jawa & Betawi */}
+                      <BetawiJawaPortraitFrame type="bride">
                         <ResilientImage
                           src={settings.bride_photo}
                           alt={settings.bride_name}
-                          className="w-full h-full object-cover object-top transition-transform duration-700 hover:scale-[1.03]"
+                          className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                         />
-                      </motion.div>
-                      <div className="hidden md:block">
-                        <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-45" />
-                      </div>
-                      <div className="p-5 sm:p-6 text-center sm:text-left md:text-center flex-1 flex flex-col justify-center">
-                        <motion.p
-                          variants={cardItemVariants}
-                          className="text-[11px] uppercase tracking-[0.18em] text-[#8A6A3E] mb-1"
-                        >
-                          Mempelai Wanita
-                        </motion.p>
-                        <motion.h3
-                          variants={cardItemVariants}
-                          className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] mb-1.5"
-                        >
-                          {settings.bride_name}
-                        </motion.h3>
-                        <motion.p
-                          variants={cardItemVariants}
-                          className="text-xs sm:text-sm text-[#57534E] leading-relaxed"
-                        >
-                          {settings.bride_parents}
-                        </motion.p>
+                      </BetawiJawaPortraitFrame>
+
+                      {/* Info & Nama Mempelai */}
+                      <div className="pt-4 sm:pt-5 pb-2 text-center flex-1 flex flex-col justify-between space-y-3">
+                        <div>
+                          <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1917] mb-2 tracking-tight">
+                            {settings.bride_name}
+                          </h3>
+                          <div className="flex items-center justify-center gap-2 mb-2.5">
+                            <span className="w-8 h-px bg-gradient-to-r from-transparent to-[#D4AF37]" />
+                            <span className="w-1.5 h-1.5 rotate-45 bg-[#D4AF37]" />
+                            <span className="w-8 h-px bg-gradient-to-l from-transparent to-[#D4AF37]" />
+                          </div>
+                          <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
+                            {settings.bride_parents}
+                          </p>
+                        </div>
                       </div>
                     </motion.article>
 
@@ -1534,45 +1566,130 @@ export function InvitationPage({
                       initial="hidden"
                       whileInView="visible"
                       viewport={SCROLL_VIEWPORT_TALL}
-                      whileHover={{ y: -4, transition: { duration: 0.25, ease: 'easeOut' } }}
-                      className="flex flex-col sm:flex-row md:flex-col bg-[#F3EFE7]/75 border border-[#E6DFD3] rounded-t-[120px] sm:rounded-t-2xl md:rounded-t-[140px] rounded-b-xl overflow-hidden shadow-xs"
+                      whileHover={{ y: -6, transition: { duration: 0.3, ease: 'easeOut' } }}
+                      className="flex flex-col bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border-2 border-[#D4AF37]/60 rounded-[2.5rem] p-4 sm:p-5 shadow-[0_20px_48px_rgba(28,25,23,0.08)] relative overflow-hidden group"
                     >
-                      <motion.div
-                        variants={couplePortraitCurtainVariants}
-                        className="aspect-[4/3] sm:w-44 md:w-full md:aspect-[16/10] shrink-0 overflow-hidden bg-[#EFEAE0]"
-                      >
+                      {/* Frame Foto Tradisional Kolaborasi Jawa & Betawi */}
+                      <BetawiJawaPortraitFrame type="groom">
                         <ResilientImage
                           src={settings.groom_photo}
                           alt={settings.groom_name}
-                          className="w-full h-full object-cover object-top transition-transform duration-700 hover:scale-[1.03]"
+                          className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                         />
-                      </motion.div>
-                      <div className="hidden md:block">
-                        <BetawiJawaGigiBalangStrip shimmer opacityClass="opacity-45" />
-                      </div>
-                      <div className="p-5 sm:p-6 text-center sm:text-left md:text-center flex-1 flex flex-col justify-center">
-                        <motion.p
-                          variants={cardItemVariants}
-                          className="text-[11px] uppercase tracking-[0.18em] text-[#8A6A3E] mb-1"
-                        >
-                          Mempelai Pria
-                        </motion.p>
-                        <motion.h3
-                          variants={cardItemVariants}
-                          className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] mb-1.5"
-                        >
-                          {settings.groom_name}
-                        </motion.h3>
-                        <motion.p
-                          variants={cardItemVariants}
-                          className="text-xs sm:text-sm text-[#57534E] leading-relaxed"
-                        >
-                          {settings.groom_parents}
-                        </motion.p>
+                      </BetawiJawaPortraitFrame>
+
+                      {/* Info & Nama Mempelai */}
+                      <div className="pt-4 sm:pt-5 pb-2 text-center flex-1 flex flex-col justify-between space-y-3">
+                        <div>
+                          <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1917] mb-2 tracking-tight">
+                            {settings.groom_name}
+                          </h3>
+                          <div className="flex items-center justify-center gap-2 mb-2.5">
+                            <span className="w-8 h-px bg-gradient-to-r from-transparent to-[#D4AF37]" />
+                            <span className="w-1.5 h-1.5 rotate-45 bg-[#D4AF37]" />
+                            <span className="w-8 h-px bg-gradient-to-l from-transparent to-[#D4AF37]" />
+                          </div>
+                          <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
+                            {settings.groom_parents}
+                          </p>
+                        </div>
                       </div>
                     </motion.article>
                   </div>
                 </section>
+
+                {/* SECTION: CERITA CINTA (KISAH PERJALANAN DUA HATI) */}
+                {activeStories && activeStories.length > 0 && (
+                  <section className="space-y-10 sm:space-y-14 relative" id="cerita">
+                    <AnimatedSectionHeader
+                      variantStyle="curtain"
+                      eyebrow="Titian Takdir & Jejak Kasih"
+                      title="Cerita Cinta Kami"
+                      subtitle={
+                        <p className="font-serif italic text-sm sm:text-base text-[#57534E] leading-relaxed max-w-lg mx-auto">
+                          “Setiap pertemuan telah digariskan, setiap langkah saling menguatkan, hingga dua hati bersatu dalam ridha Ilahi.”
+                        </p>
+                      }
+                    />
+
+                    {/* Timeline Container */}
+                    <div className="relative max-w-3xl mx-auto px-2 sm:px-4">
+                      {/* Central Golden Timeline Line */}
+                      <div
+                        className="absolute left-6 md:left-1/2 top-6 bottom-6 w-0.5 -translate-x-1/2 bg-gradient-to-b from-transparent via-[#D4AF37]/60 to-transparent pointer-events-none"
+                        aria-hidden="true"
+                      />
+
+                      <div className="space-y-12 sm:space-y-16">
+                        {activeStories.map((item, idx) => {
+                          const isEven = idx % 2 === 0;
+                          return (
+                            <motion.div
+                              key={item.id}
+                              initial={{ opacity: 0, y: 30 }}
+                              whileInView={{ opacity: 1, y: 0 }}
+                              viewport={SCROLL_VIEWPORT}
+                              transition={{ duration: 0.7, ease: EASE_EDITORIAL, delay: idx * 0.1 }}
+                              className={`relative flex flex-col md:flex-row items-center gap-6 sm:gap-10 ${
+                                isEven ? 'md:flex-row' : 'md:flex-row-reverse'
+                              }`}
+                            >
+                              {/* Glowing Timeline Marker Jewel */}
+                              <div
+                                className="absolute left-6 md:left-1/2 top-8 -translate-x-1/2 z-20 flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-[#FFFDF9] via-[#FAF6EE] to-[#EAE3D5] border-2 border-[#D4AF37] shadow-[0_0_14px_rgba(212,175,55,0.45)]"
+                                aria-hidden="true"
+                              >
+                                <div className="w-2.5 h-2.5 rounded-full bg-[#1F4E3D]" />
+                              </div>
+
+                              {/* Story Image Card */}
+                              <div className="w-full md:w-1/2 pl-12 md:pl-0">
+                                <div className="relative rounded-[2rem] p-2 sm:p-2.5 bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border border-[#D4AF37]/70 shadow-[0_12px_32px_rgba(28,25,23,0.08)] group overflow-hidden">
+                                  <div className="relative rounded-[1.6rem] overflow-hidden aspect-[4/3] bg-[#EAE3D5] border border-[#8A6A3E]/30 shadow-inner">
+                                    <ResilientImage
+                                      src={item.image_url}
+                                      alt={item.title}
+                                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-30 pointer-events-none" />
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Story Narrative Content Card */}
+                              <div className="w-full md:w-1/2 pl-12 md:pl-0">
+                                <div className="bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border border-[#D4AF37]/50 rounded-[2rem] p-5 sm:p-7 shadow-[0_10px_28px_rgba(28,25,23,0.06)] relative overflow-hidden">
+                                  <div className="absolute top-0 right-0 w-16 h-16 pointer-events-none opacity-20">
+                                    <BetawiJawaCornerFiligree className="w-full h-full text-[#7A5623]" />
+                                  </div>
+
+                                  {/* Milestone Date Tag */}
+                                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F4E3D]/10 border border-[#1F4E3D]/25 text-[#1F4E3D] text-[10px] sm:text-xs font-semibold tracking-wider uppercase mb-3">
+                                    <Sparkles className="w-3 h-3 text-[#D4AF37]" />
+                                    <span>{item.date_label}</span>
+                                  </div>
+
+                                  {/* Title */}
+                                  <h4 className="font-serif text-xl sm:text-2xl font-bold text-[#1C1917] mb-2.5 tracking-tight leading-snug">
+                                    {item.title}
+                                  </h4>
+
+                                  {/* Decorative mini divider */}
+                                  <div className="w-10 h-0.5 bg-gradient-to-r from-[#D4AF37] to-transparent mb-3" />
+
+                                  {/* Narrative Story Text */}
+                                  <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed font-sans">
+                                    {item.story}
+                                  </p>
+                                </div>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </section>
+                )}
 
                 {/* SECTION 2: COUNTDOWN & JADWAL ACARA */}
                 <section className="space-y-10 sm:space-y-12">
@@ -1724,13 +1841,13 @@ export function InvitationPage({
                 </section>
 
                 {/* SECTION 3: PETA LOKASI */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+                <section className="max-w-2xl mx-auto text-center space-y-5">
                   <motion.div
                     variants={letterpressContainerVariants}
                     initial="hidden"
                     whileInView="visible"
                     viewport={SCROLL_VIEWPORT}
-                    className="lg:col-span-5 space-y-4"
+                    className="space-y-4"
                   >
                     <motion.p
                       variants={letterpressItemVariants}
@@ -1746,7 +1863,7 @@ export function InvitationPage({
                     </motion.h2>
                     <motion.div
                       variants={ornamentLineVariants}
-                      className="flex items-center gap-2.5 w-36 origin-left"
+                      className="flex items-center justify-center gap-2.5 w-36 mx-auto origin-center"
                       aria-hidden="true"
                     >
                       <BetawiJawaSectionDivider className="mx-0 w-36" />
@@ -1757,36 +1874,18 @@ export function InvitationPage({
                     >
                       {settings.venue_address}
                     </motion.p>
-                    <motion.div variants={letterpressItemVariants} className="pt-1">
+                    <motion.div variants={letterpressItemVariants} className="pt-2">
                       <a
                         href={safeDirectionsHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#1F4E3D] hover:bg-[#163A2D] text-white text-sm font-medium rounded-lg transition-colors"
+                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 bg-[#1F4E3D] hover:bg-[#163A2D] text-white text-sm font-medium rounded-xl transition-colors shadow-sm"
                       >
                         <MapPin className="w-4 h-4 shrink-0" />
-                        <span>Buka Petunjuk Arah</span>
+                        <span>Buka Petunjuk Arah Google Maps</span>
                         <ExternalLink className="w-3.5 h-3.5 opacity-80 shrink-0" />
                       </a>
                     </motion.div>
-                  </motion.div>
-
-                  <motion.div
-                    variants={mapIrisRevealVariants}
-                    initial="hidden"
-                    whileInView="visible"
-                    viewport={SCROLL_VIEWPORT_TALL}
-                    className="lg:col-span-7"
-                  >
-                    <div className="w-full h-64 sm:h-88 lg:h-[380px] rounded-xl overflow-hidden border border-[#E6DFD3] bg-[#F3EFE7] shadow-xs">
-                      <iframe
-                        title={`Peta Lokasi ${settings.resepsi_venue}`}
-                        src={safeMapSrc}
-                        className="w-full h-full border-0"
-                        loading="lazy"
-                        referrerPolicy="no-referrer-when-downgrade"
-                      />
-                    </div>
                   </motion.div>
                 </section>
 

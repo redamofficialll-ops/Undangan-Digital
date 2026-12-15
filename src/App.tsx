@@ -5,6 +5,7 @@ import {
   Guest,
   GuestbookEntry,
   GuestStats,
+  LoveStoryItem,
   PublicBundle,
   WeddingSettings,
   WsEvent,
@@ -147,6 +148,12 @@ function AppContent() {
             gallery: event.payload,
           };
         }
+        case 'stories:updated': {
+          return {
+            ...prev,
+            stories: event.payload,
+          };
+        }
         case 'gift_accounts:updated': {
           return {
             ...prev,
@@ -283,6 +290,7 @@ function AppContent() {
     <InvitationPage
       settings={bundle.settings as WeddingSettings}
       gallery={bundle.gallery as GalleryItem[]}
+      stories={(bundle.stories || []) as LoveStoryItem[]}
       guestbook={bundle.guestbook as GuestbookEntry[]}
       giftAccounts={(bundle.giftAccounts || []) as GiftAccount[]}
       stats={bundle.stats as GuestStats}

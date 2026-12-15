@@ -498,3 +498,380 @@ export const BetawiJawaOndelPair: React.FC<{
   );
 };
 
+/**
+ * Mahkota Pelengkung Kolaborasi Jawa & Betawi:
+ * - Puncak Gunungan / Kayon Wayang Jawa berukir Kawung di tengah
+ * - Rumpun Kembang Kelapa Betawi mekar ke kiri dan kanan
+ * - Sulur ukir Lung-Lungan Jepara & lisplang Gigi Balang di dasar mahkota
+ */
+export const BetawiJawaCrownCrest: React.FC<{
+  className?: string;
+  variant?: 'gold' | 'bronze';
+}> = ({ className = 'w-full h-12 sm:h-14', variant = 'gold' }) => {
+  const isGold = variant === 'gold';
+  const primaryColor = isGold ? '#D4AF37' : '#8A6A3E';
+  const strokeColor = '#7A5623';
+
+  return (
+    <svg
+      viewBox="0 0 320 64"
+      fill="none"
+      className={`pointer-events-none select-none drop-shadow-xs ${className}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="crestGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF2B2" />
+          <stop offset="50%" stopColor="#D4AF37" />
+          <stop offset="100%" stopColor="#8A6A3E" />
+        </linearGradient>
+      </defs>
+
+      {/* Garis Dasar Gigi Balang Melengkung Lembut */}
+      <path
+        d="M20 54 Q160 48 300 54"
+        stroke={strokeColor}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M28 58 Q160 52 292 58"
+        stroke={primaryColor}
+        strokeWidth="1"
+        strokeDasharray="4 4"
+      />
+
+      {/* Gigi Balang Mini di Bawah Mahkota (Kiri) */}
+      <path
+        d="M40 54 L46 60 L52 54 L58 60 L64 54 L70 60 L76 54 L82 60 L88 54 L94 60 L100 54 L106 60 L112 54"
+        stroke={strokeColor}
+        strokeWidth="1.2"
+        fill="#D4AF37"
+        fillOpacity="0.4"
+      />
+      {/* Gigi Balang Mini di Bawah Mahkota (Kanan) */}
+      <path
+        d="M208 54 L214 60 L220 54 L226 60 L232 54 L238 60 L244 54 L250 60 L256 54 L262 60 L268 54 L274 60 L280 54"
+        stroke={strokeColor}
+        strokeWidth="1.2"
+        fill="#D4AF37"
+        fillOpacity="0.4"
+      />
+
+      {/* Kembang Kelapa Betawi - Cabang Kiri Melengkung */}
+      <g>
+        <path
+          d="M136 44 C110 36, 80 32, 44 38"
+          stroke={strokeColor}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        {/* Batang & Manik-Manik Kembang Kelapa Kiri */}
+        <line x1="120" y1="41" x2="108" y2="24" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="108" cy="24" r="2.8" fill="#D4AF37" stroke={strokeColor} strokeWidth="0.8" />
+
+        <line x1="98" y1="38" x2="82" y2="18" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="82" cy="18" r="3.2" fill="#1F4E3D" stroke={strokeColor} strokeWidth="0.8" />
+
+        <line x1="78" y1="37" x2="60" y2="20" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="60" cy="20" r="3" fill="#D97757" stroke={strokeColor} strokeWidth="0.8" />
+
+        <line x1="58" y1="38" x2="38" y2="26" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="38" cy="26" r="2.8" fill="#D4AF37" stroke={strokeColor} strokeWidth="0.8" />
+
+        {/* Sulur Lung-Lungan Jawa Kiri */}
+        <path
+          d="M130 46 C115 42, 105 48, 95 44 C85 40, 80 46, 70 44"
+          stroke={primaryColor}
+          strokeWidth="1.3"
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Kembang Kelapa Betawi - Cabang Kanan Melengkung */}
+      <g>
+        <path
+          d="M184 44 C210 36, 240 32, 276 38"
+          stroke={strokeColor}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        {/* Batang & Manik-Manik Kembang Kelapa Kanan */}
+        <line x1="200" y1="41" x2="212" y2="24" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="212" cy="24" r="2.8" fill="#D4AF37" stroke={strokeColor} strokeWidth="0.8" />
+
+        <line x1="222" y1="38" x2="238" y2="18" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="238" cy="18" r="3.2" fill="#1F4E3D" stroke={strokeColor} strokeWidth="0.8" />
+
+        <line x1="242" y1="37" x2="260" y2="20" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="260" cy="20" r="3" fill="#D97757" stroke={strokeColor} strokeWidth="0.8" />
+
+        <line x1="262" y1="38" x2="282" y2="26" stroke={primaryColor} strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="282" cy="26" r="2.8" fill="#D4AF37" stroke={strokeColor} strokeWidth="0.8" />
+
+        {/* Sulur Lung-Lungan Jawa Kanan */}
+        <path
+          d="M190 46 C205 42, 215 48, 225 44 C235 40, 240 46, 250 44"
+          stroke={primaryColor}
+          strokeWidth="1.3"
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Puncak Gunungan / Kayon Wayang Jawa di Bagian Tengah */}
+      <g>
+        {/* Bayangan Siluet Luar Gunungan */}
+        <path
+          d="M160 4 C152 14, 142 28, 138 46 C143 50, 154 52, 160 52 C166 52, 177 50, 182 46 C178 28, 168 14, 160 4 Z"
+          fill="url(#crestGoldGrad)"
+          stroke={strokeColor}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        {/* Bingkai Dalam Siluet */}
+        <path
+          d="M160 10 C154 18, 146 28, 143 44 C148 46, 156 48, 160 48 C164 48, 172 46, 177 44 C174 28, 166 18, 160 10 Z"
+          fill="#FFFDF7"
+          fillOpacity="0.85"
+          stroke={primaryColor}
+          strokeWidth="1.1"
+        />
+
+        {/* Motif Kawung Suci di Tengah Gunungan */}
+        <circle cx="160" cy="32" r="7.5" fill="#D4AF37" fillOpacity="0.3" stroke={strokeColor} strokeWidth="1" />
+        {/* 4 Daun Kawung */}
+        <path
+          d="M160 25 C157 28 157 36 160 39 C163 36 163 28 160 25 Z"
+          fill="#D4AF37"
+          stroke={strokeColor}
+          strokeWidth="0.8"
+        />
+        <path
+          d="M153 32 C156 29 164 29 167 32 C164 35 156 35 153 32 Z"
+          fill="#D4AF37"
+          stroke={strokeColor}
+          strokeWidth="0.8"
+        />
+        {/* Permata Pusat Kawung */}
+        <circle cx="160" cy="32" r="2.2" fill="#1F4E3D" stroke="#D4AF37" strokeWidth="0.7" />
+
+        {/* Puncak Mustaka Emas */}
+        <path
+          d="M160 2 L162.5 7 L160 9 L157.5 7 Z"
+          fill="#D4AF37"
+          stroke={strokeColor}
+          strokeWidth="0.8"
+        />
+        <circle cx="160" cy="2" r="1.5" fill="#D97757" />
+      </g>
+    </svg>
+  );
+};
+
+/**
+ * Ornamen Sudut Kerawang Kombinasi Gigi Balang Betawi + Bunga Kawung Jawa
+ */
+export const BetawiJawaFrameCorner: React.FC<{
+  position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  className?: string;
+}> = ({ position, className = 'w-10 h-10' }) => {
+  const rotationClass = {
+    'top-left': '',
+    'top-right': 'rotate-90',
+    'bottom-right': 'rotate-180',
+    'bottom-left': '-rotate-90',
+  }[position];
+
+  return (
+    <div
+      className={`absolute pointer-events-none select-none z-10 ${rotationClass} ${className}`}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 48 48" fill="none" className="w-full h-full">
+        {/* Siku Luar Emas */}
+        <path d="M4 4 H36 M4 4 V36" stroke="#D4AF37" strokeWidth="2" strokeLinecap="round" />
+        <path d="M8 8 H28 M8 8 V28" stroke="#8A6A3E" strokeWidth="1" strokeDasharray="2 2" />
+
+        {/* Gerigi Gigi Balang Sudut */}
+        <path
+          d="M12 4 L16 10 L20 4 L24 10 L28 4"
+          stroke="#7A5623"
+          strokeWidth="1.2"
+          fill="#D4AF37"
+          fillOpacity="0.4"
+        />
+        <path
+          d="M4 12 L10 16 L4 20 L10 24 L4 28"
+          stroke="#7A5623"
+          strokeWidth="1.2"
+          fill="#D4AF37"
+          fillOpacity="0.4"
+        />
+
+        {/* Kelopak Bunga Kawung di Titik Temu Sudut */}
+        <circle cx="18" cy="18" r="6" stroke="#7A5623" strokeWidth="1.1" fill="#D4AF37" fillOpacity="0.35" />
+        <path
+          d="M18 13 C16.5 15 16.5 21 18 23 C19.5 21 19.5 15 18 13 Z"
+          fill="#D4AF37"
+          stroke="#7A5623"
+          strokeWidth="0.7"
+        />
+        <path
+          d="M13 18 C15 16.5 21 16.5 23 18 C21 19.5 15 19.5 13 18 Z"
+          fill="#D4AF37"
+          stroke="#7A5623"
+          strokeWidth="0.7"
+        />
+        <circle cx="18" cy="18" r="1.8" fill="#1F4E3D" />
+        <circle cx="7" cy="7" r="1.8" fill="#D4AF37" stroke="#7A5623" strokeWidth="0.6" />
+      </svg>
+    </div>
+  );
+};
+
+/**
+ * Bingkai Foto Mempelai Kolaborasi Adat Jawa & Betawi (Royal Heritage Frame).
+ * - Mahkota Gunungan Wayang Jawa & Kembang Kelapa Betawi di puncak bingkai
+ * - Lisplang ukir Gigi Balang mengelilingi tepian bingkai foto
+ * - Sudut Kerawang bertatahkan Kawung Jawa & Gigi Balang
+ * - Pelat Prasasti Emas bertuliskan gelar mempelai dengan ornamen sayap gunungan
+ */
+export const BetawiJawaPortraitFrame: React.FC<{
+  children: React.ReactNode;
+  badgeLabel?: string;
+  type?: 'bride' | 'groom';
+  className?: string;
+}> = ({ children, badgeLabel, type, className = '' }) => {
+  const shouldReduceMotion = useReducedMotion();
+  const patternId = useId();
+
+  return (
+    <div className={`relative flex flex-col items-center w-full ${className}`}>
+      {/* 1. Mahkota Puncak: Gunungan Jawa + Kembang Kelapa Betawi */}
+      <div className="w-full max-w-[280px] sm:max-w-[320px] -mb-3 sm:-mb-3.5 z-20">
+        <BetawiJawaCrownCrest />
+      </div>
+
+      {/* 2. Badan Bingkai Utama (Outer Royal Frame) */}
+      <div className="relative w-full rounded-[2.25rem] p-2.5 sm:p-3.5 bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border-2 border-[#D4AF37] shadow-[0_18px_45px_rgba(138,106,62,0.18),0_4px_16px_rgba(28,25,23,0.06)] overflow-hidden group/frame">
+        {/* Latar Tekstur Emas Halus di Sekitar Lisplang */}
+        <div className="absolute inset-0 opacity-[0.06] pointer-events-none" aria-hidden="true">
+          <svg className="w-full h-full">
+            <defs>
+              <pattern id={patternId} width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M0 12 L12 0 L24 12 L12 24 Z" fill="none" stroke="#7A5623" strokeWidth="0.8" />
+                <circle cx="12" cy="12" r="2.5" fill="#D4AF37" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+          </svg>
+        </div>
+
+        {/* Kilau Emas Bergerak Halus pada Bingkai */}
+        {!shouldReduceMotion && (
+          <motion.div
+            initial={{ x: '-100%' }}
+            animate={{ x: '200%' }}
+            transition={{
+              repeat: Infinity,
+              repeatDelay: 5.5,
+              duration: 2.6,
+              ease: 'easeInOut',
+            }}
+            className="absolute inset-0 bg-gradient-to-r from-transparent via-[#FFE7A3]/35 to-transparent pointer-events-none -skew-x-12 z-10"
+          />
+        )}
+
+        {/* 4 Sudut Kerawang Tradisional Betawi & Jawa */}
+        <BetawiJawaFrameCorner position="top-left" className="top-1 left-1 sm:top-2 sm:left-2 w-9 h-9 sm:w-11 sm:h-11" />
+        <BetawiJawaFrameCorner position="top-right" className="top-1 right-1 sm:top-2 sm:right-2 w-9 h-9 sm:w-11 sm:h-11" />
+        <BetawiJawaFrameCorner position="bottom-left" className="bottom-1 left-1 sm:bottom-2 sm:left-2 w-9 h-9 sm:w-11 sm:h-11" />
+        <BetawiJawaFrameCorner position="bottom-right" className="bottom-1 right-1 sm:bottom-2 sm:right-2 w-9 h-9 sm:w-11 sm:h-11" />
+
+        {/* Garis Border Ganda Bagian Dalam (Inner Golden Filigree Inlay) */}
+        <div className="absolute inset-2 sm:inset-3 rounded-[1.85rem] border border-[#8A6A3E]/35 pointer-events-none" />
+        <div className="absolute inset-[11px] sm:inset-[15px] rounded-[1.7rem] border border-[#D4AF37]/45 pointer-events-none" />
+
+        {/* 3. Jendela Foto Mempelai (Arched Photo Viewport) */}
+        <div className="relative rounded-[1.75rem] overflow-hidden border-2 border-[#D4AF37]/90 aspect-[4/5] sm:aspect-[4/4] bg-[#EAE3D5] shadow-[inset_0_4px_16px_rgba(28,25,23,0.25)] z-0">
+          {/* Konten Foto */}
+          {children}
+
+          {/* Lisplang Gigi Balang Halus di Puncak Foto */}
+          <div className="absolute top-0 inset-x-0 h-3 bg-gradient-to-b from-black/30 to-transparent pointer-events-none flex items-center justify-center opacity-75">
+            <svg viewBox="0 0 200 8" className="w-full h-2 text-[#FFE5A3]" preserveAspectRatio="none">
+              <path
+                d="M0 0 L10 8 L20 0 L30 8 L40 0 L50 8 L60 0 L70 8 L80 0 L90 8 L100 0 L110 8 L120 0 L130 8 L140 0 L150 8 L160 0 L170 8 L180 0 L190 8 L200 0"
+                fill="currentColor"
+                opacity="0.65"
+              />
+            </svg>
+          </div>
+
+          {/* 4. Prasasti Gelar Emas (Hanya Ditampilkan Jika badgeLabel Diberikan) */}
+          {badgeLabel && (
+            <>
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1C1917]/75 via-[#1C1917]/20 to-transparent pointer-events-none" />
+              <div className="absolute bottom-3 sm:bottom-3.5 inset-x-3 sm:inset-x-4 text-center z-20">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#2A2318]/95 via-[#3D3220]/95 to-[#2A2318]/95 backdrop-blur-md border border-[#D4AF37] shadow-[0_4px_14px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,229,163,0.5)]">
+                  {/* Sayap Ornamen Kiri (Mini Gunungan / Kawung) */}
+                  <svg viewBox="0 0 16 12" className="w-3.5 h-3 text-[#D4AF37]" fill="none">
+                    <path d="M16 6 L8 1 L2 6 L8 11 Z" fill="#D4AF37" fillOpacity="0.4" stroke="currentColor" strokeWidth="1" />
+                    <circle cx="8" cy="6" r="1.5" fill="#FFE5A3" />
+                  </svg>
+
+                  <span className="text-[11px] sm:text-xs font-serif font-bold tracking-[0.22em] uppercase text-[#FFF3CC] drop-shadow-xs">
+                    {badgeLabel}
+                  </span>
+
+                  {/* Sayap Ornamen Kanan (Mini Gunungan / Kawung) */}
+                  <svg viewBox="0 0 16 12" className="w-3.5 h-3 text-[#D4AF37]" fill="none">
+                    <path d="M0 6 L8 1 L14 6 L8 11 Z" fill="#D4AF37" fillOpacity="0.4" stroke="currentColor" strokeWidth="1" />
+                    <circle cx="8" cy="6" r="1.5" fill="#FFE5A3" />
+                  </svg>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* 5. Lisplang Gigi Balang di Bawah Bingkai Foto */}
+        <div className="mt-2.5 sm:mt-3 pt-1.5 border-t border-[#D4AF37]/35 flex items-center justify-between px-2 text-[#7A5623]">
+          {/* Gigi Balang Strip Mini */}
+          <div className="flex-1 h-2 overflow-hidden opacity-75">
+            <svg viewBox="0 0 160 8" className="w-full h-full" preserveAspectRatio="none">
+              <path
+                d="M0 8 L8 1 L16 8 L24 1 L32 8 L40 1 L48 8 L56 1 L64 8 L72 1 L80 8 L88 1 L96 8 L104 1 L112 8 L120 1 L128 8 L136 1 L144 8 L152 1 L160 8"
+                fill="none"
+                stroke="#D4AF37"
+                strokeWidth="1.2"
+              />
+            </svg>
+          </div>
+          {/* Lambang Kawung Sekar di Titik Tengah */}
+          <div className="mx-2 shrink-0 flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1F4E3D]" />
+            <svg viewBox="0 0 14 14" className="w-3.5 h-3.5 text-[#D4AF37]" fill="none">
+              <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1" fill="#D4AF37" fillOpacity="0.3" />
+              <circle cx="7" cy="7" r="1.5" fill="#7A5623" />
+            </svg>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D97757]" />
+          </div>
+          {/* Gigi Balang Strip Mini */}
+          <div className="flex-1 h-2 overflow-hidden opacity-75">
+            <svg viewBox="0 0 160 8" className="w-full h-full" preserveAspectRatio="none">
+              <path
+                d="M0 8 L8 1 L16 8 L24 1 L32 8 L40 1 L48 8 L56 1 L64 8 L72 1 L80 8 L88 1 L96 8 L104 1 L112 8 L120 1 L128 8 L136 1 L144 8 L152 1 L160 8"
+                fill="none"
+                stroke="#D4AF37"
+                strokeWidth="1.2"
+              />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+

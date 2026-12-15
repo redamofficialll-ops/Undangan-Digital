@@ -107,16 +107,28 @@ interface GiftConfirmation {
   created_at: string;
 }
 
+interface LoveStoryItem {
+  id: number;
+  date_label: string;
+  title: string;
+  story: string;
+  image_url: string;
+  sort_order: number;
+  created_at: string;
+}
+
 interface WeddingDatabase {
   settings: WeddingSettingsInternal;
   guests: Guest[];
   gallery: GalleryItem[];
+  stories?: LoveStoryItem[];
   guestbook: GuestbookEntry[];
   gift_accounts: GiftAccount[];
   gifts: GiftConfirmation[];
   counters: {
     guests: number;
     gallery: number;
+    stories?: number;
     guestbook: number;
     gift_accounts: number;
     gifts: number;

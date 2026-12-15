@@ -110,9 +110,20 @@ export interface GiftConfirmation {
   created_at: string;
 }
 
+export interface LoveStoryItem {
+  id: number;
+  date_label: string;
+  title: string;
+  story: string;
+  image_url: string;
+  sort_order: number;
+  created_at?: string;
+}
+
 export interface PublicBundle {
   settings: WeddingSettings;
   gallery: GalleryItem[];
+  stories: LoveStoryItem[];
   guestbook: GuestbookEntry[];
   giftAccounts: GiftAccount[];
   stats: GuestStats;
@@ -128,7 +139,9 @@ export type WsEvent =
   | { type: 'guest:updated'; payload: { guest: Guest; stats: GuestStats } }
   | { type: 'guest:deleted'; payload: { id: number; stats: GuestStats } }
   | { type: 'gallery:updated'; payload: GalleryItem[] }
+  | { type: 'stories:updated'; payload: LoveStoryItem[] }
   | { type: 'gift_accounts:updated'; payload: GiftAccount[] }
   | { type: 'gift:created'; payload: GiftConfirmation }
   | { type: 'gift:deleted'; payload: { id: number } }
   | { type: 'settings:updated'; payload: WeddingSettings };
+

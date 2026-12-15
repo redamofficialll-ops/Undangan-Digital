@@ -46,6 +46,7 @@ import {
   Guest,
   GuestbookEntry,
   GuestStats,
+  LoveStoryItem,
   RsvpStatus,
   WeddingSettings,
 } from '../types';
@@ -75,6 +76,7 @@ type AdminTab =
   | 'gifts'
   | 'sheets'
   | 'content'
+  | 'stories'
   | 'gallery'
   | 'map_music'
   | 'guestbook';
@@ -161,6 +163,17 @@ export function AdminDashboard({
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [uploadingFile, setUploadingFile] = useState(false);
 
+  // Love Story Form State
+  const [stories, setStories] = useState<LoveStoryItem[]>([]);
+  const [newStoryDate, setNewStoryDate] = useState('');
+  const [newStoryTitle, setNewStoryTitle] = useState('');
+  const [newStoryText, setNewStoryText] = useState('');
+  const [newStoryUrl, setNewStoryUrl] = useState('');
+  const [newStoryOrder, setNewStoryOrder] = useState<number>(1);
+  const [editingStory, setEditingStory] = useState<LoveStoryItem | null>(null);
+  const [savingStory, setSavingStory] = useState(false);
+  const [uploadingStoryPhoto, setUploadingStoryPhoto] = useState(false);
+
   // Content & Map/Music Draft State
   const [draftSettings, setDraftSettings] = useState<WeddingSettings | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -181,7 +194,7 @@ export function AdminDashboard({
 
   // Confirmation modal for deleting items
   const [confirmDelete, setConfirmDelete] = useState<{
-    kind: 'guest' | 'gallery' | 'guestbook' | 'gift_account' | 'gift';
+    kind: 'guest' | 'gallery' | 'stories' | 'guestbook' | 'gift_account' | 'gift';
     id: number;
     label: string;
   } | null>(null);
@@ -245,6 +258,7 @@ export function AdminDashboard({
       setDraftSettings((prev) => (prev ? prev : data.settings));
       setGuests(Array.isArray(data.guests) ? data.guests : []);
       setGallery(Array.isArray(data.gallery) ? data.gallery : []);
+      setStories(Array.isArray(data.stories) ? data.stories : []);
       setGuestbook(Array.isArray(data.guestbook) ? data.guestbook : []);
       setGiftAccounts(Array.isArray(data.giftAccounts) ? data.giftAccounts : []);
       setGifts(Array.isArray(data.gifts) ? data.gifts : []);
@@ -555,6 +569,8 @@ export function AdminDashboard({
         ? `/api/admin/guests/${id}`
         : kind === 'gallery'
         ? `/api/admin/gallery/${id}`
+        : kind === 'stories'
+        ? `/api/admin/stories/${id}`
         : kind === 'gift_account'
         ? `/api/admin/gift-accounts/${id}`
         : kind === 'gift'
@@ -654,6 +670,68 @@ export function AdminDashboard({
       void fetchDashboard();
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Gagal menambah foto.');
+    }
+  };
+
+  const handleAddStory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authToken || !newStoryTitle.trim()) return;
+    setSavingStory(true);
+    try {
+      const res = await fetch('/api/admin/stories', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          date_label: newStoryDate.trim() || 'Kenangan Indah',
+          title: newStoryTitle.trim(),
+          story: newStoryText.trim(),
+          image_url: newStoryUrl.trim(),
+          sort_order: Number(newStoryOrder) || stories.length + 1,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Gagal menambah babak cerita.');
+      setNewStoryDate('');
+      setNewStoryTitle('');
+      setNewStoryText('');
+      setNewStoryUrl('');
+      setNewStoryOrder(stories.length + 2);
+      if (Array.isArray(data)) setStories(data);
+      showToast('Babak cerita cinta berhasil ditambahkan.');
+      void fetchDashboard();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal menambah babak cerita.');
+    } finally {
+      setSavingStory(false);
+    }
+  };
+
+  const handleUpdateStory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authToken || !editingStory) return;
+    setSavingStory(true);
+    try {
+      const res = await fetch(`/api/admin/stories/${editingStory.id}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(editingStory),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui babak cerita.');
+      setEditingStory(null);
+      if (Array.isArray(data)) setStories(data);
+      showToast('Babak cerita cinta berhasil diperbarui.');
+      void fetchDashboard();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui cerita.');
+    } finally {
+      setSavingStory(false);
     }
   };
 
@@ -1072,6 +1150,14 @@ export function AdminDashboard({
       shortLabel: 'Konten',
       desc: 'Nama mempelai, foto & jadwal acara',
       icon: <Pencil className="w-4 h-4" />,
+    },
+    {
+      id: 'stories',
+      label: 'Cerita Cinta',
+      shortLabel: 'Cerita',
+      desc: 'Titian takdir, babak waktu & foto kisah kasih',
+      icon: <Heart className="w-4 h-4" />,
+      badge: stories.length > 0 ? stories.length : undefined,
     },
     {
       id: 'gallery',
@@ -3090,6 +3176,357 @@ export function AdminDashboard({
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* TAB: CERITA CINTA (OUR STORY) */}
+          {activeTab === 'stories' && (
+            <div className="space-y-5 sm:space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900">
+                    Kelola Cerita Cinta (Kisah Dua Hati)
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+                    Atur babak momen perjalanan cinta Anda berdua lengkap dengan foto, judul, dan untaian kisah kenangan.
+                  </p>
+                </div>
+                <span className="self-start sm:self-auto inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#1F4E3D] shrink-0">
+                  {stories.length} Babak Kisah
+                </span>
+              </div>
+
+              {/* Form Tambah Babak Cerita */}
+              <form
+                onSubmit={handleAddStory}
+                className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xs"
+              >
+                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                  <Heart className="w-4 h-4 text-emerald-600" />
+                  <h2 className="text-sm font-semibold text-slate-800">Tambah Babak Momen Baru</h2>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Waktu / Label Momen <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newStoryDate}
+                      onChange={(e) => setNewStoryDate(e.target.value)}
+                      placeholder="Contoh: Juni 2021 · Pertemuan Pertama"
+                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Judul Momen <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newStoryTitle}
+                      onChange={(e) => setNewStoryTitle(e.target.value)}
+                      placeholder="Contoh: Awal Berjumpa di Bawah Teduhnya Jakarta"
+                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Foto Momen (URL atau Unggah Berkas) <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                    {newStoryUrl.trim() && (
+                      <div className="w-20 h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                        <ResilientImage
+                          src={newStoryUrl}
+                          alt="Pratinjau foto cerita"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="flex-1 flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={newStoryUrl}
+                        onChange={(e) => setNewStoryUrl(e.target.value)}
+                        placeholder="https://... atau klik Unggah Foto"
+                        className="flex-1 min-w-0 min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      />
+                      <label className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-xs font-medium rounded-lg cursor-pointer shrink-0">
+                        {uploadingStoryPhoto ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        <span>Unggah Foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={uploadingStoryPhoto}
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            setUploadingStoryPhoto(true);
+                            try {
+                              const url = await handleUploadFile(f);
+                              if (url) setNewStoryUrl(url);
+                            } finally {
+                              setUploadingStoryPhoto(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Untaian Kisah Cerita <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={newStoryText}
+                    onChange={(e) => setNewStoryText(e.target.value)}
+                    placeholder="Tuliskan kisah perjalanan cinta Anda pada babak ini..."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-y"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500">Urutan Tampil:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={newStoryOrder}
+                      onChange={(e) => setNewStoryOrder(Number(e.target.value) || 1)}
+                      className="w-16 h-8 px-2 border border-slate-300 rounded text-xs text-center"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingStory}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1F4E3D] hover:bg-[#183d30] text-white text-xs font-semibold rounded-lg cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    {savingStory ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>Tambahkan ke Cerita Cinta</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Daftar Babak Cerita yang Ada */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Daftar Babak Cerita ({stories.length})
+                </h3>
+
+                {stories.length === 0 ? (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-slate-500 text-sm">
+                    Belum ada babak cerita cinta. Tambahkan babak pertama melalui formulir di atas.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {stories.map((item, idx) => (
+                      <div
+                        key={item.id}
+                        className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start gap-3">
+                            <div className="w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                              <ResilientImage
+                                src={item.image_url}
+                                alt={item.title}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-[10px] font-semibold text-[#1F4E3D] border border-emerald-200">
+                                  #{idx + 1} · {item.date_label}
+                                </span>
+                              </div>
+                              <h4 className="text-sm font-bold text-slate-900 truncate">
+                                {item.title}
+                              </h4>
+                              <p className="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">
+                                {item.story}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => setEditingStory(item)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmDelete({
+                                kind: 'stories',
+                                id: item.id,
+                                label: item.title,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Edit Cerita */}
+              {editingStory && (
+                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+                  <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <h3 className="font-semibold text-slate-900 text-sm">Edit Babak Cerita Cinta</h3>
+                      <button
+                        type="button"
+                        onClick={() => setEditingStory(null)}
+                        className="text-slate-400 hover:text-slate-600 p-1 rounded-md"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleUpdateStory} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Waktu / Label Momen
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={editingStory.date_label}
+                          onChange={(e) =>
+                            setEditingStory({ ...editingStory, date_label: e.target.value })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Judul Momen
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={editingStory.title}
+                          onChange={(e) =>
+                            setEditingStory({ ...editingStory, title: e.target.value })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          URL Foto Momen
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            required
+                            value={editingStory.image_url}
+                            onChange={(e) =>
+                              setEditingStory({ ...editingStory, image_url: e.target.value })
+                            }
+                            className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                          />
+                          <label className="inline-flex items-center justify-center px-3 py-2 bg-slate-100 hover:bg-slate-200 text-xs font-medium rounded-lg cursor-pointer shrink-0">
+                            <Upload className="w-3.5 h-3.5" />
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                const url = await handleUploadFile(f);
+                                if (url) setEditingStory((prev) => (prev ? { ...prev, image_url: url } : prev));
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Untaian Kisah Cerita
+                        </label>
+                        <textarea
+                          required
+                          rows={4}
+                          value={editingStory.story}
+                          onChange={(e) =>
+                            setEditingStory({ ...editingStory, story: e.target.value })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-y"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500">Urutan:</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={editingStory.sort_order || 1}
+                          onChange={(e) =>
+                            setEditingStory({
+                              ...editingStory,
+                              sort_order: Number(e.target.value) || 1,
+                            })
+                          }
+                          className="w-16 h-8 px-2 border border-slate-300 rounded text-xs text-center"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setEditingStory(null)}
+                          className="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingStory}
+                          className="px-4 py-2 text-xs font-semibold text-white bg-[#1F4E3D] hover:bg-[#183d30] rounded-lg disabled:opacity-50"
+                        >
+                          {savingStory ? 'Menyimpan...' : 'Simpan Perubahan'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

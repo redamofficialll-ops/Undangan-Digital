@@ -143,6 +143,16 @@ db.exec(`
     message TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS love_stories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date_label TEXT NOT NULL,
+    title TEXT NOT NULL,
+    story TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
 `);
 
 try {
@@ -304,6 +314,48 @@ if (galleryCountRow.count === 0) {
   insertGallery.run('Janji & Cincin Pertunangan', 'Dua lingkar emas sederhana sebagai pengingat kesetiaan.', '/src/assets/images/gallery_rings_detail_1795534646241.jpg', 2, now);
   insertGallery.run('Pelaminan Taman Suropati', 'Nuansa bunga mawar putih dan dedaunan zaitun yang tenang.', '/src/assets/images/hero_wedding_arch_1795534646662.jpg', 3, now);
   insertGallery.run('Potret Mempelai Wanita', 'Dalam balutan kebaya putih gading dan riasan klasik.', '/src/assets/images/couple_portrait_bride_1795534646389.jpg', 4, now);
+}
+
+// Seed initial love stories if empty
+const storyCountRow = db.prepare('SELECT COUNT(*) as count FROM love_stories').get() as { count: number };
+if (storyCountRow.count === 0) {
+  const now = new Date().toISOString();
+  const insertStory = db.prepare(`
+    INSERT INTO love_stories (date_label, title, story, image_url, sort_order, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  insertStory.run(
+    'Juni 2021 · Pertemuan Pertama',
+    'Awal Berjumpa di Bawah Teduhnya Jakarta',
+    'Di bawah rindangnya pepohonan kota dan derap langkah kesibukan Jakarta, takdir mempertemukan kami dalam sebuah perjumpaan sederhana yang bersemi menjadi cerita penuh kehangatan.',
+    '/src/assets/images/story_awal_berjumpa_1797357444991.jpg',
+    1,
+    now
+  );
+  insertStory.run(
+    'Oktober 2023 · Menjalin Kasih',
+    'Dua Hati Menyatukan Dua Budaya',
+    'Menemukan keselarasan rasa antara kehangatan tradisi Betawi dan keluhuran budi pekerti adat Jawa. Belajar saling memahami, bertumbuh bersama, dan meyakini bahwa cinta adalah rumah tempat kami berpulang.',
+    '/src/assets/images/gallery_prewed_garden_1795534646462.jpg',
+    2,
+    now
+  );
+  insertStory.run(
+    'Februari 2026 · Mengikat Janji',
+    'Lamaran Khidmat & Restu Dua Keluarga',
+    'Dengan niat tulus dan restu kedua orang tua, cincin pertunangan disematkan di hadapan keluarga besar sebagai tanda komitmen suci melangkah menuju ikatan pernikahan.',
+    '/src/assets/images/story_lamaran_cincin_1797357445172.jpg',
+    3,
+    now
+  );
+  insertStory.run(
+    'Desember 2026 · Menuju Pelaminan',
+    'Bismillah Mengarungi Bahtera Bahagia',
+    'Kini saatnya kami menyempurnakan separuh agama dalam ikatan suci pernikahan. Mohon doa restu dari segenap keluarga, sahabat, dan kerabat tercinta untuk langkah awal kami berdua.',
+    '/src/assets/images/hero_wedding_arch_1795534646662.jpg',
+    4,
+    now
+  );
 }
 
 // Seed initial guestbook if empty
@@ -760,6 +812,7 @@ app.get('/api/public/invitation', (req: Request, res: Response) => {
   const slug = typeof req.query.tamu === 'string' ? req.query.tamu.trim() : '';
   const settings = getPublicSettings();
   const gallery = db.prepare('SELECT * FROM gallery ORDER BY sort_order ASC, id ASC').all();
+  const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
   const guestbook = db.prepare('SELECT * FROM guestbook ORDER BY id DESC LIMIT 100').all();
   const giftAccounts = db.prepare('SELECT * FROM gift_accounts ORDER BY sort_order ASC, id ASC').all();
   const stats = getStats();
@@ -767,7 +820,7 @@ app.get('/api/public/invitation', (req: Request, res: Response) => {
   if (slug) {
     guest = db.prepare('SELECT * FROM guests WHERE slug = ?').get(slug) || null;
   }
-  res.json({ settings, gallery, guestbook, giftAccounts, stats, guest, realtimeMode: 'websocket' });
+  res.json({ settings, gallery, stories, guestbook, giftAccounts, stats, guest, realtimeMode: 'websocket' });
 });
 
 // Public RSVP submission (creates guest if unregistered, or updates existing guest by slug)
@@ -950,11 +1003,12 @@ app.get('/api/admin/dashboard', requireAdmin, (_req: Request, res: Response) => 
   const settings = getAdminSettings();
   const guests = db.prepare('SELECT * FROM guests ORDER BY id DESC').all();
   const gallery = db.prepare('SELECT * FROM gallery ORDER BY sort_order ASC, id ASC').all();
+  const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
   const guestbook = db.prepare('SELECT * FROM guestbook ORDER BY id DESC').all();
   const giftAccounts = db.prepare('SELECT * FROM gift_accounts ORDER BY sort_order ASC, id ASC').all();
   const gifts = db.prepare('SELECT * FROM gifts ORDER BY id DESC').all();
   const stats = getStats();
-  res.json({ settings, guests, gallery, guestbook, giftAccounts, gifts, stats });
+  res.json({ settings, guests, gallery, stories, guestbook, giftAccounts, gifts, stats });
 });
 
 app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
@@ -1384,6 +1438,67 @@ app.delete('/api/admin/gallery/:id', requireAdmin, (req: Request, res: Response)
   const gallery = db.prepare('SELECT * FROM gallery ORDER BY sort_order ASC, id ASC').all();
   broadcastWs('gallery:updated', gallery);
   res.json(gallery);
+});
+
+// Love Story CRUD Endpoints
+app.post('/api/admin/stories', requireAdmin, (req: Request, res: Response) => {
+  const { date_label, title, story, image_url, sort_order } = req.body || {};
+  const cleanDate = typeof date_label === 'string' && date_label.trim() ? date_label.trim().slice(0, 100) : 'Kenangan';
+  const cleanTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 150) : 'Momen Bahagia';
+  const cleanStory = typeof story === 'string' ? story.trim().slice(0, 1500) : '';
+  const cleanUrl = typeof image_url === 'string' && image_url.trim() ? image_url.trim() : '';
+  const order = Number.isInteger(Number(sort_order)) ? Number(sort_order) : 0;
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO love_stories (date_label, title, story, image_url, sort_order, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(cleanDate, cleanTitle, cleanStory, cleanUrl, order, now);
+
+  const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
+  broadcastWs('stories:updated', stories);
+  res.status(201).json(stories);
+});
+
+app.put('/api/admin/stories/:id', requireAdmin, (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID cerita tidak valid.' });
+    return;
+  }
+  const existing = db.prepare('SELECT * FROM love_stories WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Cerita cinta tidak ditemukan.' });
+    return;
+  }
+  const { date_label, title, story, image_url, sort_order } = req.body || {};
+  const cleanDate = typeof date_label === 'string' && date_label.trim() ? date_label.trim().slice(0, 100) : String(existing.date_label);
+  const cleanTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 150) : String(existing.title);
+  const cleanStory = typeof story === 'string' ? story.trim().slice(0, 1500) : String(existing.story);
+  const cleanUrl = typeof image_url === 'string' && image_url.trim() ? image_url.trim() : String(existing.image_url);
+  const order = Number.isInteger(Number(sort_order)) ? Number(sort_order) : Number(existing.sort_order || 0);
+
+  db.prepare(`
+    UPDATE love_stories
+    SET date_label = ?, title = ?, story = ?, image_url = ?, sort_order = ?
+    WHERE id = ?
+  `).run(cleanDate, cleanTitle, cleanStory, cleanUrl, order, id);
+
+  const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
+  broadcastWs('stories:updated', stories);
+  res.json(stories);
+});
+
+app.delete('/api/admin/stories/:id', requireAdmin, (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID cerita tidak valid.' });
+    return;
+  }
+  db.prepare('DELETE FROM love_stories WHERE id = ?').run(id);
+  const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
+  broadcastWs('stories:updated', stories);
+  res.json(stories);
 });
 
 // Guestbook moderation
