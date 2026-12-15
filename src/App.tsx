@@ -207,6 +207,13 @@ function AppContent() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleSwitchMode]);
 
+  useEffect(() => {
+    document.title =
+      mode === 'admin'
+        ? 'Portal Mempelai — Ojak & Dea By YouthCreative'
+        : 'Ojak & Dea By YouthCreative';
+  }, [mode]);
+
   if (mode === 'admin') {
     return (
       <AdminDashboard
