@@ -348,25 +348,32 @@ export const CinematicVideoHero: React.FC<CinematicVideoHeroProps> = ({
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: baseDelay + 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex items-center justify-center gap-3"
+              className="flex flex-col items-center justify-center gap-2 text-center"
             >
-              <motion.span
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 0.7, delay: baseDelay + 0.45, ease: 'easeOut' }}
-                className="h-px w-8 sm:w-14 bg-[#7A5623]/80 origin-right"
-                aria-hidden="true"
-              />
-              <p className="text-[10px] sm:text-xs uppercase tracking-[0.24em] text-[#6B4A1B] font-semibold drop-shadow-[0_1px_10px_rgba(255,255,255,0.95)]">
-                Assalamu&apos;alaikum · Walimatul &apos;Urs
+              <p className="text-[10px] sm:text-xs uppercase tracking-[0.28em] text-[#6B4A1B] font-semibold drop-shadow-[0_1px_10px_rgba(255,255,255,0.95)]">
+                Assalamu&apos;alaikum
               </p>
-              <motion.span
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 0.7, delay: baseDelay + 0.45, ease: 'easeOut' }}
-                className="h-px w-8 sm:w-14 bg-[#7A5623]/80 origin-left"
-                aria-hidden="true"
-              />
+              {settings.header_badge && (
+                <div className="flex items-center justify-center gap-3">
+                  <motion.span
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, delay: baseDelay + 0.45, ease: 'easeOut' }}
+                    className="h-px w-8 sm:w-12 bg-[#7A5623]/75 origin-right shrink-0"
+                    aria-hidden="true"
+                  />
+                  <p className="text-[10px] sm:text-xs uppercase tracking-[0.24em] text-[#7A5623] font-bold drop-shadow-[0_1px_10px_rgba(255,255,255,0.95)]">
+                    {settings.header_badge}
+                  </p>
+                  <motion.span
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, delay: baseDelay + 0.45, ease: 'easeOut' }}
+                    className="h-px w-8 sm:w-12 bg-[#7A5623]/75 origin-left shrink-0"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
             </motion.div>
 
             <motion.h1

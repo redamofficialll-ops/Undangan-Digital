@@ -1075,7 +1075,7 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
 
   const next = {
     couple_title: typeof body.couple_title === 'string' ? body.couple_title.trim().slice(0, 120) : String(current.couple_title || ''),
-    header_badge: typeof body.header_badge === 'string' && body.header_badge.trim() ? body.header_badge.trim().slice(0, 80) : String(current.header_badge || "Walimatul 'Urs"),
+    header_badge: typeof body.header_badge === 'string' ? body.header_badge.trim().slice(0, 80) : String(current.header_badge ?? "Walimatul 'Urs"),
     bride_name: typeof body.bride_name === 'string' ? body.bride_name.trim().slice(0, 120) : String(current.bride_name || ''),
     bride_parents: typeof body.bride_parents === 'string' ? body.bride_parents.trim().slice(0, 200) : String(current.bride_parents || ''),
     bride_photo: typeof body.bride_photo === 'string' ? body.bride_photo.trim() : String(current.bride_photo || ''),

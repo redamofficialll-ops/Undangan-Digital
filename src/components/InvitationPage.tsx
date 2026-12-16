@@ -1381,13 +1381,15 @@ export function InvitationPage({
                   <div className="px-3.5 py-4 sm:px-6 sm:py-5 space-y-4">
                     <div className="flex flex-col items-center space-y-2">
                       <BetawiJawaOndelPair className="w-24 h-12 text-[#F5D77F] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-                      <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/40 border border-[#D4AF37]/35">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
-                        <p className="text-[10px] tracking-[0.24em] uppercase text-[#F5D77F] font-bold drop-shadow-sm">
-                          {settings.header_badge || "Walimatul 'Urs"}
-                        </p>
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
-                      </div>
+                      {settings.header_badge ? (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/40 border border-[#D4AF37]/35">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
+                          <p className="text-[10px] tracking-[0.24em] uppercase text-[#F5D77F] font-bold drop-shadow-sm">
+                            {settings.header_badge}
+                          </p>
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
+                        </div>
+                      ) : null}
 
                       <h1
                         onClick={handleSecretCoupleTap}

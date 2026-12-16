@@ -2429,17 +2429,52 @@ export function AdminDashboard({
                   </h2>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                      Label / Badge Atas Sampul (Contoh: Walimatul &apos;Urs)
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Label / Badge Atas Sampul (Depan Undangan)
+                      </label>
+                      {draftSettings.header_badge && (
+                        <button
+                          type="button"
+                          onClick={() => setDraftSettings({ ...draftSettings, header_badge: '' })}
+                          className="text-[11px] text-red-600 hover:underline cursor-pointer"
+                        >
+                          Hapus / Kosongkan
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="text"
-                      value={draftSettings.header_badge || ''}
+                      value={draftSettings.header_badge ?? ''}
                       onChange={(e) =>
                         setDraftSettings({ ...draftSettings, header_badge: e.target.value })
                       }
+                      placeholder="Contoh: Walimatul 'Urs, The Wedding Of, Pernikahan Suci..."
                       className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1F4E3D]"
                     />
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="text-[11px] text-slate-500 font-medium mr-1">Contoh Cepat:</span>
+                      {[
+                        "Walimatul 'Urs",
+                        'The Wedding Of',
+                        'Pernikahan Suci',
+                        'Akad & Resepsi',
+                        'Pernikahan Kami',
+                      ].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setDraftSettings({ ...draftSettings, header_badge: preset })}
+                          className={`text-[11px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                            draftSettings.header_badge === preset
+                              ? 'bg-[#1F4E3D] text-white border-[#1F4E3D]'
+                              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div>
@@ -2497,6 +2532,52 @@ export function AdminDashboard({
                           />
                         </label>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Live Cover Preview Mockup */}
+                  <div className="rounded-xl bg-gradient-to-b from-[#1C1917] to-[#0F172A] border border-[#D4AF37]/40 p-4 text-center text-white space-y-2 shadow-inner">
+                    <div className="flex items-center justify-between text-xs border-b border-white/10 pb-2 text-slate-300">
+                      <span className="text-[#F5D77F] font-semibold flex items-center gap-1.5">
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Pratinjau Langsung Sampul Undangan</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">Tampilan Tamu di Layar Depan</span>
+                    </div>
+
+                    <div className="py-2 space-y-2 flex flex-col items-center">
+                      {draftSettings.header_badge ? (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/60 border border-[#D4AF37]/45">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
+                          <p className="text-[10px] tracking-[0.24em] uppercase text-[#F5D77F] font-bold">
+                            {draftSettings.header_badge}
+                          </p>
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#F5D77F]" />
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-400 italic">
+                          (Badge atas disembunyikan / kosong)
+                        </span>
+                      )}
+
+                      <h3 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">
+                        {draftSettings.couple_title || 'Nama Pasangan'}
+                      </h3>
+                      <p className="text-xs text-slate-300 font-medium">
+                        {draftSettings.akad_date_label || 'Jadwal Acara'}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-white/10 flex justify-end">
+                      <button
+                        type="button"
+                        disabled={savingSettings}
+                        onClick={() => handleSaveSettings()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1F4E3D] hover:bg-[#163A2D] disabled:opacity-60 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
+                      >
+                        <Check className="w-3.5 h-3.5 text-[#F5D77F]" />
+                        <span>{savingSettings ? 'Menyimpan...' : 'Simpan Identitas Sampul'}</span>
+                      </button>
                     </div>
                   </div>
 
