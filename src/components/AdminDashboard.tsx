@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
   FileText,
   Gift,
+  Heart,
   Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
@@ -2429,6 +2430,20 @@ export function AdminDashboard({
 
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Label / Badge Atas Sampul (Contoh: Walimatul &apos;Urs)
+                    </label>
+                    <input
+                      type="text"
+                      value={draftSettings.header_badge || ''}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, header_badge: e.target.value })
+                      }
+                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1F4E3D]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
                       Judul Pasangan (Tampil di Sampul)
                     </label>
                     <input
@@ -2744,7 +2759,7 @@ export function AdminDashboard({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Lokasi Resepsi
+                        Lokasi Resepsi (Nama Gedung / Tempat)
                       </label>
                       <input
                         type="text"
@@ -2754,6 +2769,64 @@ export function AdminDashboard({
                         }
                         className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
                       />
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 space-y-3">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-700">
+                            Alamat Lengkap Lokasi
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('map_music')}
+                            className="text-[11px] font-medium text-[#1F4E3D] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <MapPin className="w-3 h-3" />
+                            <span>Buka Tab Peta Lengkap</span>
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={draftSettings.venue_address}
+                          onChange={(e) =>
+                            setDraftSettings({ ...draftSettings, venue_address: e.target.value })
+                          }
+                          placeholder="Nama jalan, nomor, kelurahan, kecamatan, kota"
+                          className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-700">
+                            Tautan Alamat / Petunjuk Arah (Google Maps Link)
+                          </label>
+                          {draftSettings.map_directions_url && (
+                            <a
+                              href={draftSettings.map_directions_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-semibold text-[#1F4E3D] hover:underline inline-flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Uji Tautan</span>
+                            </a>
+                          )}
+                        </div>
+                        <input
+                          type="url"
+                          value={draftSettings.map_directions_url}
+                          onChange={(e) => {
+                            let val = e.target.value;
+                            const iframeMatch = val.match(/src=["']([^"']+)["']/i);
+                            if (iframeMatch) val = iframeMatch[1];
+                            setDraftSettings({ ...draftSettings, map_directions_url: val });
+                          }}
+                          placeholder="https://maps.app.goo.gl/... atau https://maps.google.com/?q=..."
+                          className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -3672,10 +3745,15 @@ export function AdminDashboard({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 {/* Map Settings */}
                 <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xs">
-                  <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3.5">
-                    <MapPin className="w-4 h-4 text-[#1F4E3D]" />
-                    <span>Peta Lokasi Acara</span>
-                  </h2>
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                    <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-[#1F4E3D]" />
+                      <span>Peta &amp; Tautan Lokasi Acara</span>
+                    </h2>
+                    <span className="text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                      Akurat &amp; Langsung Tersambung
+                    </span>
+                  </div>
 
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -3687,7 +3765,8 @@ export function AdminDashboard({
                       onChange={(e) =>
                         setDraftSettings({ ...draftSettings, venue_address: e.target.value })
                       }
-                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      placeholder="Contoh: Gedung Sasana Kriya, Jl. TMII Raya, Cipayung, Jakarta Timur"
+                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1F4E3D]"
                     />
                     <p className="text-[11px] text-slate-500 mt-1">
                       Nama gedung, jalan, dan kota lokasi acara pernikahan.
@@ -3695,21 +3774,53 @@ export function AdminDashboard({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                      Tautan Petunjuk Arah (Google Maps Link)
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Tautan Alamat / Petunjuk Arah (Google Maps Link)
+                      </label>
+                      {draftSettings.map_directions_url && (
+                        <a
+                          href={draftSettings.map_directions_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F4E3D] hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>Uji Tautan di Tab Baru</span>
+                        </a>
+                      )}
+                    </div>
                     <input
                       type="url"
                       value={draftSettings.map_directions_url}
-                      onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, map_directions_url: e.target.value })
-                      }
+                      onChange={(e) => {
+                        let val = e.target.value;
+                        const match = val.match(/src=["']([^"']+)["']/i);
+                        if (match) val = match[1];
+                        setDraftSettings({ ...draftSettings, map_directions_url: val });
+                      }}
                       placeholder="https://maps.app.goo.gl/... atau https://maps.google.com/?q=..."
-                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1F4E3D]"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Dibuka saat tamu menekan tombol &ldquo;Buka Google Maps&rdquo;.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1.5">
+                      <p className="text-[11px] text-slate-500">
+                        Tempelkan link share Google Maps. Tombol &ldquo;Buka Petunjuk Arah Google Maps&rdquo; pada undangan akan langsung membuka link ini.
+                      </p>
+                      {draftSettings.venue_address && !draftSettings.map_directions_url && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const generated = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(draftSettings.venue_address)}`;
+                            setDraftSettings({ ...draftSettings, map_directions_url: generated });
+                            showToast('Tautan Google Maps otomatis dibuat dari alamat.');
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1F4E3D] hover:underline cursor-pointer"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          <span>Buat tautan otomatis dari alamat</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -3725,9 +3836,38 @@ export function AdminDashboard({
                         if (match) val = match[1];
                         setDraftSettings({ ...draftSettings, map_embed_url: val });
                       }}
-                      placeholder="https://www.google.com/maps/embed?pb=..."
-                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      placeholder="https://www.google.com/maps/embed?pb=... (opsional, jika punya kode sematkan Google Maps)"
+                      className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1F4E3D]"
                     />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Bisa dikosongkan. Jika kosong, peta akan otomatis menampilkan lokasi berdasarkan alamat di atas.
+                    </p>
+                  </div>
+
+                  {/* Live Interactive Map Preview */}
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Pratinjau Peta Interaktif</span>
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-medium">
+                        Tampilan di Undangan Tamu
+                      </span>
+                    </div>
+                    <div className="w-full h-44 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative shadow-inner">
+                      <iframe
+                        src={
+                          draftSettings.map_embed_url ||
+                          `https://maps.google.com/maps?q=${encodeURIComponent(
+                            draftSettings.venue_address || draftSettings.resepsi_venue || 'Jakarta'
+                          )}&t=&z=15&ie=UTF8&iwloc=&output=embed`
+                        }
+                        title="Pratinjau Peta Lokasi"
+                        className="w-full h-full border-0"
+                        loading="lazy"
+                      />
+                    </div>
                   </div>
                 </div>
 

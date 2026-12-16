@@ -2,6 +2,7 @@ export type RsvpStatus = 'pending' | 'attending' | 'not_attending';
 
 export interface WeddingSettings {
   couple_title: string;
+  header_badge: string;
   bride_name: string;
   bride_parents: string;
   bride_photo: string;

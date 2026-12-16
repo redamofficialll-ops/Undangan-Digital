@@ -48,6 +48,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS wedding_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     couple_title TEXT NOT NULL,
+    header_badge TEXT NOT NULL DEFAULT 'Walimatul ''Urs',
     bride_name TEXT NOT NULL,
     bride_parents TEXT NOT NULL,
     bride_photo TEXT NOT NULL,
@@ -174,6 +175,9 @@ try {
   db.prepare("ALTER TABLE wedding_settings ADD COLUMN apps_script_last_error TEXT NOT NULL DEFAULT ''").run();
 } catch {}
 try {
+  db.prepare("ALTER TABLE wedding_settings ADD COLUMN header_badge TEXT NOT NULL DEFAULT 'Walimatul ''Urs'").run();
+} catch {}
+try {
   db.prepare("ALTER TABLE wedding_settings ADD COLUMN akad_title TEXT NOT NULL DEFAULT 'Akad Nikah'").run();
 } catch {}
 try {
@@ -194,7 +198,7 @@ if (!existingSettings) {
   const now = new Date().toISOString();
   db.prepare(`
     INSERT INTO wedding_settings (
-      id, couple_title, bride_name, bride_parents, bride_photo,
+      id, couple_title, header_badge, bride_name, bride_parents, bride_photo,
       groom_name, groom_parents, groom_photo, hero_image,
       opening_quote, quote_source, event_date_iso,
       akad_date_label, akad_time, akad_venue,
@@ -204,7 +208,7 @@ if (!existingSettings) {
       spreadsheet_id, spreadsheet_title, sheet_name, auto_sync_sheets, last_synced_at,
       admin_password_hash, updated_at
     ) VALUES (
-      1, ?, ?, ?, ?,
+      1, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?,
       ?, ?, ?,
@@ -216,6 +220,7 @@ if (!existingSettings) {
     )
   `).run(
     'Anindya & Pramudya',
+    'Walimatul \'Urs',
     'Anindya Larasati, S.Ars',
     'Putri Pertama Bapak Hendra Wijaya & Ibu Ratna Kusuma',
     '/src/assets/images/couple_portrait_bride_1795534646389.jpg',
@@ -325,35 +330,11 @@ if (storyCountRow.count === 0) {
     VALUES (?, ?, ?, ?, ?, ?)
   `);
   insertStory.run(
-    'Juni 2021 · Pertemuan Pertama',
-    'Awal Berjumpa di Bawah Teduhnya Jakarta',
-    'Di bawah rindangnya pepohonan kota dan derap langkah kesibukan Jakarta, takdir mempertemukan kami dalam sebuah perjumpaan sederhana yang bersemi menjadi cerita penuh kehangatan.',
-    '/src/assets/images/story_awal_berjumpa_1797357444991.jpg',
-    1,
-    now
-  );
-  insertStory.run(
-    'Oktober 2023 · Menjalin Kasih',
-    'Dua Hati Menyatukan Dua Budaya',
-    'Menemukan keselarasan rasa antara kehangatan tradisi Betawi dan keluhuran budi pekerti adat Jawa. Belajar saling memahami, bertumbuh bersama, dan meyakini bahwa cinta adalah rumah tempat kami berpulang.',
+    'Perjalanan Cinta Kami · 2021 – 2026',
+    'Menyatukan Dua Hati, Mengarungi Bahtera Bahagia',
+    'Berawal dari perjumpaan sederhana di bawah teduhnya kota Jakarta, tumbuh dalam keselarasan budaya Betawi & Jawa, hingga kini melangkah bersama menuju ikatan suci pernikahan yang diridhai Allah SWT.',
     '/src/assets/images/gallery_prewed_garden_1795534646462.jpg',
-    2,
-    now
-  );
-  insertStory.run(
-    'Februari 2026 · Mengikat Janji',
-    'Lamaran Khidmat & Restu Dua Keluarga',
-    'Dengan niat tulus dan restu kedua orang tua, cincin pertunangan disematkan di hadapan keluarga besar sebagai tanda komitmen suci melangkah menuju ikatan pernikahan.',
-    '/src/assets/images/story_lamaran_cincin_1797357445172.jpg',
-    3,
-    now
-  );
-  insertStory.run(
-    'Desember 2026 · Menuju Pelaminan',
-    'Bismillah Mengarungi Bahtera Bahagia',
-    'Kini saatnya kami menyempurnakan separuh agama dalam ikatan suci pernikahan. Mohon doa restu dari segenap keluarga, sahabat, dan kerabat tercinta untuk langkah awal kami berdua.',
-    '/src/assets/images/hero_wedding_arch_1795534646662.jpg',
-    4,
+    1,
     now
   );
 }
@@ -488,7 +469,7 @@ function makeSlug(name: string): string {
 function getPublicSettings() {
   const row = db.prepare(`
     SELECT
-      couple_title, bride_name, bride_parents, bride_photo,
+      couple_title, header_badge, bride_name, bride_parents, bride_photo,
       groom_name, groom_parents, groom_photo, hero_image, hero_video_url, share_image,
       opening_quote, quote_source, event_date_iso,
       akad_title, akad_date_label, akad_time, akad_venue,
@@ -505,7 +486,7 @@ function getPublicSettings() {
 function getAdminSettings() {
   const row = db.prepare(`
     SELECT
-      couple_title, bride_name, bride_parents, bride_photo,
+      couple_title, header_badge, bride_name, bride_parents, bride_photo,
       groom_name, groom_parents, groom_photo, hero_image, hero_video_url, share_image,
       opening_quote, quote_source, event_date_iso,
       akad_title, akad_date_label, akad_time, akad_venue,
@@ -1026,6 +1007,13 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
     }
   }
 
+  if (typeof body.map_directions_url === 'string') {
+    const iframeMatch = body.map_directions_url.match(/src=["']([^"']+)["']/i);
+    if (iframeMatch) {
+      body.map_directions_url = iframeMatch[1];
+    }
+  }
+
   const existingAppsScriptUrl = String(current.apps_script_url || '').trim();
   const hasIncomingAppsScriptUrl = typeof body.apps_script_url === 'string';
   const incomingAppsScriptUrl = hasIncomingAppsScriptUrl
@@ -1087,6 +1075,7 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
 
   const next = {
     couple_title: typeof body.couple_title === 'string' ? body.couple_title.trim().slice(0, 120) : String(current.couple_title || ''),
+    header_badge: typeof body.header_badge === 'string' && body.header_badge.trim() ? body.header_badge.trim().slice(0, 80) : String(current.header_badge || "Walimatul 'Urs"),
     bride_name: typeof body.bride_name === 'string' ? body.bride_name.trim().slice(0, 120) : String(current.bride_name || ''),
     bride_parents: typeof body.bride_parents === 'string' ? body.bride_parents.trim().slice(0, 200) : String(current.bride_parents || ''),
     bride_photo: typeof body.bride_photo === 'string' ? body.bride_photo.trim() : String(current.bride_photo || ''),
@@ -1128,6 +1117,7 @@ app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
   db.prepare(`
     UPDATE wedding_settings SET
       couple_title = @couple_title,
+      header_badge = @header_badge,
       bride_name = @bride_name,
       bride_parents = @bride_parents,
       bride_photo = @bride_photo,
