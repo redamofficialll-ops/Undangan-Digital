@@ -1524,7 +1524,7 @@ export function InvitationPage({
                 displayGuestName={displayGuestName}
               />
 
-              <div className="max-w-4xl mx-auto px-3.5 sm:px-6 py-14 sm:py-24 space-y-24 sm:space-y-32">
+              <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-14 pb-6 sm:pt-24 sm:pb-10 space-y-24 sm:space-y-32">
                 {/* SECTION 1: MEMPELAI & DOA PEMBUKA */}
                 <section className="space-y-10 sm:space-y-12 bg-[#FFFDF9]/80 border border-[#D4AF37]/30 rounded-[2.5rem] p-6 sm:p-10 shadow-[0_10px_35px_rgba(28,25,23,0.04)] relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-24 h-24 pointer-events-none opacity-15">
@@ -2514,10 +2514,19 @@ export function InvitationPage({
                       </motion.p>
                       <motion.p
                         variants={footerVerseVariants}
-                        className="max-w-lg mx-auto font-serif italic text-xs sm:text-sm text-[#57534E] leading-relaxed px-4 pb-6"
+                        className="max-w-lg mx-auto font-serif italic text-xs sm:text-sm text-[#57534E] leading-relaxed px-4 pb-2"
                       >
                         “Bunga melati harum di taman, mekar berseri di tanah Betawi · Doa restu tuan dan puan, jadi berkah langkah kami berdua nanti.”
                       </motion.p>
+                      <motion.div
+                        variants={footerVerseVariants}
+                        className="pt-3 pb-7 flex flex-col items-center justify-center gap-2"
+                      >
+                        <div className="w-20 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/55 to-transparent" aria-hidden="true" />
+                        <p className="text-[11px] sm:text-xs font-semibold tracking-[0.28em] uppercase text-[#8A6A3E] select-none">
+                          YouthCreative
+                        </p>
+                      </motion.div>
                       <div className="absolute inset-x-0 bottom-0 pointer-events-none block leading-none m-0 p-0">
                         <BetawiJawaGigiBalangStrip flip shimmer opacityClass="opacity-75" className="w-full block m-0 p-0" />
                       </div>
