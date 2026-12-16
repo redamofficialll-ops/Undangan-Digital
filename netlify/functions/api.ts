@@ -11,6 +11,7 @@ type GiftType = 'transfer' | 'kado';
 
 interface WeddingSettingsInternal {
   couple_title: string;
+  header_badge: string;
   bride_name: string;
   bride_parents: string;
   bride_photo: string;
@@ -171,6 +172,7 @@ function createInitialDb(): WeddingDatabase {
   return {
     settings: {
       couple_title: 'Anindya & Pramudya',
+      header_badge: "Walimatul 'Urs",
       bride_name: 'Anindya Larasati, S.Ars',
       bride_parents: 'Putri Pertama Bapak Hendra Wijaya & Ibu Ratna Kusuma',
       bride_photo: '/src/assets/images/couple_portrait_bride_1795534646389.jpg',
@@ -327,6 +329,18 @@ function createInitialDb(): WeddingDatabase {
         created_at: now,
       },
     ],
+    stories: [
+      {
+        id: 1,
+        date_label: 'Perjalanan Cinta Kami · 2021 – 2026',
+        title: 'Menyatukan Dua Hati, Mengarungi Bahtera Bahagia',
+        story:
+          'Berawal dari perjumpaan sederhana di bawah teduhnya kota Jakarta, tumbuh dalam keselarasan budaya Betawi & Jawa, hingga kini melangkah bersama menuju ikatan suci pernikahan yang diridhai Allah SWT.',
+        image_url: '/src/assets/images/gallery_prewed_garden_1795534646462.jpg',
+        sort_order: 1,
+        created_at: now,
+      },
+    ],
     guestbook: [
       {
         id: 1,
@@ -391,6 +405,7 @@ function createInitialDb(): WeddingDatabase {
     counters: {
       guests: 6,
       gallery: 4,
+      stories: 1,
       guestbook: 3,
       gift_accounts: 3,
       gifts: 0,
@@ -445,12 +460,39 @@ function normalizeDb(db: WeddingDatabase): { db: WeddingDatabase; changed: boole
     s.hero_video_url = '';
     changed = true;
   }
+  if (typeof s.header_badge !== 'string') {
+    s.header_badge = "Walimatul 'Urs";
+    changed = true;
+  }
   if (!Array.isArray(db.guests)) {
     db.guests = [];
     changed = true;
   }
   if (!Array.isArray(db.gallery)) {
     db.gallery = [];
+    changed = true;
+  }
+  if (!Array.isArray(db.stories)) {
+    db.stories = [
+      {
+        id: 1,
+        date_label: 'Perjalanan Cinta Kami · 2021 – 2026',
+        title: 'Menyatukan Dua Hati, Mengarungi Bahtera Bahagia',
+        story:
+          'Berawal dari perjumpaan sederhana di bawah teduhnya kota Jakarta, tumbuh dalam keselarasan budaya Betawi & Jawa, hingga kini melangkah bersama menuju ikatan suci pernikahan yang diridhai Allah SWT.',
+        image_url: '/src/assets/images/gallery_prewed_garden_1795534646462.jpg',
+        sort_order: 1,
+        created_at: new Date().toISOString(),
+      },
+    ];
+    changed = true;
+  }
+  if (!db.counters || typeof db.counters.stories !== 'number') {
+    const maxId = db.stories.reduce((m, x) => Math.max(m, x.id), 0);
+    db.counters = {
+      ...(db.counters || { guests: 0, gallery: 0, guestbook: 0, gift_accounts: 0, gifts: 0 }),
+      stories: maxId,
+    };
     changed = true;
   }
   if (!Array.isArray(db.guestbook)) {
@@ -965,6 +1007,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
     return json({
       settings: getPublicSettings(db),
       gallery: [...db.gallery].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
+      stories: [...(db.stories || [])].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
       guestbook: [...db.guestbook].sort((a, b) => b.id - a.id).slice(0, 100),
       giftAccounts: [...db.gift_accounts].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
       stats: getStats(db),
@@ -1229,6 +1272,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
         settings: getAdminSettings(db),
         guests: [...db.guests].sort((a, b) => b.id - a.id),
         gallery: [...db.gallery].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
+        stories: [...(db.stories || [])].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
         guestbook: [...db.guestbook].sort((a, b) => b.id - a.id),
         giftAccounts: [...db.gift_accounts].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
         gifts: [...db.gifts].sort((a, b) => b.id - a.id),
@@ -1336,6 +1380,10 @@ export default async (req: Request, context: Context): Promise<Response> => {
           typeof body.couple_title === 'string'
             ? body.couple_title.trim().slice(0, 120)
             : current.couple_title,
+        header_badge:
+          typeof body.header_badge === 'string'
+            ? body.header_badge.trim().slice(0, 80)
+            : current.header_badge ?? "Walimatul 'Urs",
         bride_name:
           typeof body.bride_name === 'string'
             ? body.bride_name.trim().slice(0, 120)
@@ -1737,6 +1785,94 @@ export default async (req: Request, context: Context): Promise<Response> => {
           await saveDb(db);
         }
         return json([...db.gallery].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id));
+      }
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/stories') {
+      const body = await readJsonBody(req);
+      const cleanDate = typeof body.date_label === 'string' ? body.date_label.trim().slice(0, 100) : '';
+      const cleanTitle = typeof body.title === 'string' ? body.title.trim().slice(0, 200) : 'Cerita Cinta Kami';
+      const cleanStory = typeof body.story === 'string' ? body.story.trim().slice(0, 3000) : '';
+      const cleanUrl = typeof body.image_url === 'string' ? body.image_url.trim() : '';
+      if (cleanUrl && !isSafeUrl(cleanUrl)) {
+        return json({ error: 'URL foto cerita cinta tidak valid.' }, 400);
+      }
+      const db = await loadDb();
+      if (!Array.isArray(db.stories)) db.stories = [];
+      let order = Number.isInteger(Number(body.sort_order)) ? Number(body.sort_order) : 1;
+      if (body.make_primary) {
+        for (const s of db.stories) {
+          s.sort_order = (s.sort_order || 1) + 1;
+        }
+        order = 1;
+      }
+      const nextId = (db.counters.stories ?? db.stories.reduce((m, x) => Math.max(m, x.id), 0)) + 1;
+      db.counters.stories = nextId;
+      db.stories.push({
+        id: nextId,
+        date_label: cleanDate,
+        title: cleanTitle,
+        story: cleanStory,
+        image_url: cleanUrl,
+        sort_order: order,
+        created_at: new Date().toISOString(),
+      });
+      await saveDb(db);
+      return json(
+        [...db.stories].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
+        201
+      );
+    }
+
+    const storyMatch = pathname.match(/^\/api\/admin\/stories\/(\d+)$/);
+    if (storyMatch) {
+      const id = Number(storyMatch[1]);
+      const db = await loadDb();
+      if (!Array.isArray(db.stories)) db.stories = [];
+      const idx = db.stories.findIndex((s) => s.id === id);
+      if (method === 'PUT') {
+        if (idx === -1) return json({ error: 'Cerita cinta tidak ditemukan.' }, 404);
+        const existing = db.stories[idx];
+        const body = await readJsonBody(req);
+        const cleanDate =
+          typeof body.date_label === 'string' ? body.date_label.trim().slice(0, 100) : existing.date_label;
+        const cleanTitle =
+          typeof body.title === 'string' ? body.title.trim().slice(0, 200) : existing.title;
+        const cleanStory =
+          typeof body.story === 'string' ? body.story.trim().slice(0, 3000) : existing.story;
+        const cleanUrl =
+          typeof body.image_url === 'string' ? body.image_url.trim() : existing.image_url;
+        if (cleanUrl && !isSafeUrl(cleanUrl)) {
+          return json({ error: 'URL foto cerita cinta tidak valid.' }, 400);
+        }
+        let order = Number.isInteger(Number(body.sort_order))
+          ? Number(body.sort_order)
+          : existing.sort_order;
+        if (body.make_primary) {
+          for (const s of db.stories) {
+            if (s.id !== id) {
+              s.sort_order = s.sort_order <= 1 ? s.sort_order + 1 : s.sort_order;
+            }
+          }
+          order = 1;
+        }
+        db.stories[idx] = {
+          ...existing,
+          date_label: cleanDate,
+          title: cleanTitle,
+          story: cleanStory,
+          image_url: cleanUrl,
+          sort_order: order,
+        };
+        await saveDb(db);
+        return json([...db.stories].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id));
+      }
+      if (method === 'DELETE') {
+        if (idx !== -1) {
+          db.stories.splice(idx, 1);
+          await saveDb(db);
+        }
+        return json([...db.stories].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id));
       }
     }
 

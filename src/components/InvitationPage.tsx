@@ -1951,32 +1951,40 @@ export function InvitationPage({
                           </div>
 
                           {/* Single Adaptive Photo */}
-                          <div className="relative rounded-[2rem] p-2 sm:p-2.5 bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border border-[#D4AF37]/70 shadow-[0_12px_32px_rgba(28,25,23,0.08)] mb-6 overflow-hidden">
-                            <div className="relative rounded-[1.6rem] overflow-hidden bg-[#EAE3D5] border border-[#8A6A3E]/30 shadow-inner flex items-center justify-center min-h-[220px] max-h-[520px]">
-                              <ResilientImage
-                                src={item.image_url}
-                                alt={item.title}
-                                className="w-full h-auto max-h-[520px] object-contain transition-transform duration-700 group-hover:scale-[1.02]"
-                              />
+                          {item.image_url?.trim() && (
+                            <div className="relative rounded-[2rem] p-2 sm:p-2.5 bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#F3ECE0] border border-[#D4AF37]/70 shadow-[0_12px_32px_rgba(28,25,23,0.08)] mb-6 overflow-hidden w-fit max-w-full mx-auto">
+                              <div className="relative rounded-[1.6rem] overflow-hidden bg-[#EAE3D5] border border-[#8A6A3E]/30 shadow-inner flex items-center justify-center">
+                                <ResilientImage
+                                  src={item.image_url}
+                                  alt={item.title || 'Foto Cerita Cinta'}
+                                  className="w-auto max-w-full h-auto max-h-[540px] object-contain block transition-transform duration-700 group-hover:scale-[1.02]"
+                                />
+                              </div>
                             </div>
-                          </div>
+                          )}
 
                           {/* Narrative Content */}
                           <div className="text-center space-y-4">
-                            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1F4E3D]/10 border border-[#1F4E3D]/25 text-[#1F4E3D] text-xs font-semibold tracking-wider uppercase mx-auto">
-                              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-                              <span>{item.date_label}</span>
-                            </div>
+                            {item.date_label?.trim() && (
+                              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1F4E3D]/10 border border-[#1F4E3D]/25 text-[#1F4E3D] text-xs font-semibold tracking-wider uppercase mx-auto">
+                                <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+                                <span>{item.date_label}</span>
+                              </div>
+                            )}
 
-                            <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight leading-snug">
-                              {item.title}
-                            </h3>
+                            {item.title?.trim() && (
+                              <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight leading-snug">
+                                {item.title}
+                              </h3>
+                            )}
 
                             <div className="w-12 h-0.5 bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent mx-auto" />
 
-                            <p className="text-sm sm:text-base text-[#57534E] leading-relaxed font-sans max-w-xl mx-auto">
-                              {item.story}
-                            </p>
+                            {item.story?.trim() && (
+                              <p className="text-sm sm:text-base text-[#57534E] leading-relaxed font-sans max-w-xl mx-auto whitespace-pre-line">
+                                {item.story}
+                              </p>
+                            )}
                           </div>
                         </motion.div>
                       ))}

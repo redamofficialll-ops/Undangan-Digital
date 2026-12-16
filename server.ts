@@ -1432,18 +1432,28 @@ app.delete('/api/admin/gallery/:id', requireAdmin, (req: Request, res: Response)
 
 // Love Story CRUD Endpoints
 app.post('/api/admin/stories', requireAdmin, (req: Request, res: Response) => {
-  const { date_label, title, story, image_url, sort_order } = req.body || {};
-  const cleanDate = typeof date_label === 'string' && date_label.trim() ? date_label.trim().slice(0, 100) : 'Kenangan';
-  const cleanTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 150) : 'Momen Bahagia';
-  const cleanStory = typeof story === 'string' ? story.trim().slice(0, 1500) : '';
-  const cleanUrl = typeof image_url === 'string' && image_url.trim() ? image_url.trim() : '';
-  const order = Number.isInteger(Number(sort_order)) ? Number(sort_order) : 0;
+  const { date_label, title, story, image_url, sort_order, make_primary } = req.body || {};
+  const cleanDate = typeof date_label === 'string' ? date_label.trim().slice(0, 100) : '';
+  const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 200) : 'Cerita Cinta Kami';
+  const cleanStory = typeof story === 'string' ? story.trim().slice(0, 3000) : '';
+  const cleanUrl = typeof image_url === 'string' ? image_url.trim() : '';
+  if (cleanUrl && !isSafeUrl(cleanUrl)) {
+    res.status(400).json({ error: 'URL foto cerita cinta tidak valid.' });
+    return;
+  }
   const now = new Date().toISOString();
+  let order = Number.isInteger(Number(sort_order)) ? Number(sort_order) : 1;
 
-  db.prepare(`
-    INSERT INTO love_stories (date_label, title, story, image_url, sort_order, created_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(cleanDate, cleanTitle, cleanStory, cleanUrl, order, now);
+  runInTransaction(() => {
+    if (make_primary) {
+      db.prepare('UPDATE love_stories SET sort_order = sort_order + 1').run();
+      order = 1;
+    }
+    db.prepare(`
+      INSERT INTO love_stories (date_label, title, story, image_url, sort_order, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(cleanDate, cleanTitle, cleanStory, cleanUrl, order, now);
+  });
 
   const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
   broadcastWs('stories:updated', stories);
@@ -1461,18 +1471,28 @@ app.put('/api/admin/stories/:id', requireAdmin, (req: Request, res: Response) =>
     res.status(404).json({ error: 'Cerita cinta tidak ditemukan.' });
     return;
   }
-  const { date_label, title, story, image_url, sort_order } = req.body || {};
-  const cleanDate = typeof date_label === 'string' && date_label.trim() ? date_label.trim().slice(0, 100) : String(existing.date_label);
-  const cleanTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 150) : String(existing.title);
-  const cleanStory = typeof story === 'string' ? story.trim().slice(0, 1500) : String(existing.story);
-  const cleanUrl = typeof image_url === 'string' && image_url.trim() ? image_url.trim() : String(existing.image_url);
-  const order = Number.isInteger(Number(sort_order)) ? Number(sort_order) : Number(existing.sort_order || 0);
+  const { date_label, title, story, image_url, sort_order, make_primary } = req.body || {};
+  const cleanDate = typeof date_label === 'string' ? date_label.trim().slice(0, 100) : String(existing.date_label ?? '');
+  const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 200) : String(existing.title ?? '');
+  const cleanStory = typeof story === 'string' ? story.trim().slice(0, 3000) : String(existing.story ?? '');
+  const cleanUrl = typeof image_url === 'string' ? image_url.trim() : String(existing.image_url ?? '');
+  if (cleanUrl && !isSafeUrl(cleanUrl)) {
+    res.status(400).json({ error: 'URL foto cerita cinta tidak valid.' });
+    return;
+  }
+  let order = Number.isInteger(Number(sort_order)) ? Number(sort_order) : Number(existing.sort_order ?? 1);
 
-  db.prepare(`
-    UPDATE love_stories
-    SET date_label = ?, title = ?, story = ?, image_url = ?, sort_order = ?
-    WHERE id = ?
-  `).run(cleanDate, cleanTitle, cleanStory, cleanUrl, order, id);
+  runInTransaction(() => {
+    if (make_primary) {
+      db.prepare('UPDATE love_stories SET sort_order = CASE WHEN sort_order <= 1 THEN sort_order + 1 ELSE sort_order END WHERE id != ?').run(id);
+      order = 1;
+    }
+    db.prepare(`
+      UPDATE love_stories
+      SET date_label = ?, title = ?, story = ?, image_url = ?, sort_order = ?
+      WHERE id = ?
+    `).run(cleanDate, cleanTitle, cleanStory, cleanUrl, order, id);
+  });
 
   const stories = db.prepare('SELECT * FROM love_stories ORDER BY sort_order ASC, id ASC').all();
   broadcastWs('stories:updated', stories);
