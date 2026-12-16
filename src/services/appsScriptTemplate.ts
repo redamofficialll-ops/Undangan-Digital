@@ -4,7 +4,7 @@ export function generateWeddingAppsScript(params: {
   coupleTitle: string;
   spreadsheetId?: string;
 }): string {
-  const cleanOrigin = params.serverOrigin.replace(/\/+$/, '');
+  const cleanOrigin = params.serverOrigin.trim().replace(/\/+$/, '');
   const safeSecret = params.secret.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const safeOrigin = cleanOrigin.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const safeTitle = (params.coupleTitle || 'Pernikahan').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -23,7 +23,7 @@ export function generateWeddingAppsScript(params: {
  *    - Jalankan sebagai (Execute as): Saya (Me)
  *    - Yang memiliki akses (Who has access): Siapa saja (Anyone)
  * 5. Klik Terapkan, izinkan akses Google, lalu salin URL Web App (/exec).
- * 6. Tempel URL Web App tersebut ke Portal Mempelai > menu Sheet.
+ * 6. Tempel URL Web App tersebut ke Portal Mempelai > menu Google Sheets.
  * ============================================================================
  */
 
@@ -52,7 +52,7 @@ function doPost(e) {
 
     const payload = JSON.parse(e.postData.contents);
     if (!payload || payload.secret !== NISKALA_CONFIG.SECRET) {
-      return jsonResponse({ ok: false, error: "Token rahasia tidak cocok." });
+      return jsonResponse({ ok: false, error: "Token rahasia tidak cocok. Salin ulang kode Apps Script terbaru dari Portal Mempelai lalu Deploy ulang." });
     }
 
     writeAllSheets(payload);
@@ -96,34 +96,58 @@ function onOpen() {
 }
 
 /**
- * Opsional: Tarik data langsung dari server undangan (berguna untuk trigger terjadwal).
+ * Menarik data langsung dari server undangan ke Google Sheets.
  */
 function tarikDataDariServer() {
-  if (!NISKALA_CONFIG.SERVER_URL) {
+  const baseUrl = String(NISKALA_CONFIG.SERVER_URL || "").trim().replace(/\\/+$/, "");
+  if (!baseUrl) {
     throw new Error("SERVER_URL belum diisi pada NISKALA_CONFIG.");
   }
+  if (!/^https?:\\/\\//i.test(baseUrl)) {
+    throw new Error("SERVER_URL tidak valid (" + baseUrl + "). Pastikan diawali https://");
+  }
 
-  const url = NISKALA_CONFIG.SERVER_URL + "/api/apps-script/pull";
+  const url = baseUrl + "/api/apps-script/pull?secret=" + encodeURIComponent(NISKALA_CONFIG.SECRET);
   const res = UrlFetchApp.fetch(url, {
     method: "get",
     headers: {
-      "x-apps-script-secret": NISKALA_CONFIG.SECRET
+      "x-apps-script-secret": NISKALA_CONFIG.SECRET,
+      "Accept": "application/json"
     },
+    followRedirects: true,
     muteHttpExceptions: true
   });
 
   const code = res.getResponseCode();
-  const bodyText = res.getContentText();
-  if (code < 200 || code >= 300) {
-    throw new Error("Gagal mengambil data (HTTP " + code + "): " + bodyText);
+  const bodyText = String(res.getContentText() || "");
+  const trimmed = bodyText.trim();
+
+  if (trimmed.charAt(0) === "<") {
+    throw new Error(
+      "Server mengembalikan halaman HTML, bukan JSON (HTTP " + code + "). " +
+      "Pastikan SERVER_URL memakai URL Publik/Shared App (bukan URL preview privat ais-dev-...) atau jalankan sinkronisasi langsung dari tombol 'Sinkronkan Sekarang' di Portal Mempelai."
+    );
   }
 
-  const payload = JSON.parse(bodyText);
-  if (!payload || !payload.ok) {
-    throw new Error((payload && payload.error) || "Respon server tidak valid.");
+  let payload;
+  try {
+    payload = JSON.parse(trimmed);
+  } catch (parseErr) {
+    throw new Error("Respon server bukan JSON valid (HTTP " + code + "): " + trimmed.slice(0, 180));
   }
 
-  writeAllSheets(payload);
+  if (code < 200 || code >= 300 || !payload || !payload.ok) {
+    throw new Error((payload && payload.error) || ("Gagal mengambil data (HTTP " + code + ")."));
+  }
+
+  const ss = writeAllSheets(payload);
+  try {
+    if (ss) {
+      ss.toast("Data undangan terbaru berhasil ditarik ke Google Sheets!", "Niskala Sync", 5);
+    }
+  } catch (toastErr) {
+    // Abaikan jika dijalankan dari trigger otomatis tanpa UI aktif
+  }
 }
 
 /**
@@ -153,6 +177,13 @@ function hapusTriggerOtomatis(silent) {
   }
 }
 
+function extractSheetIdSafe(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return "";
+  const m = str.match(/\\/spreadsheets\\/d\\/([a-zA-Z0-9_-]+)/);
+  return m && m[1] ? m[1] : str;
+}
+
 /**
  * Menulis dan merapikan seluruh 4 tab laporan secara aman & konsisten.
  */
@@ -161,13 +192,13 @@ function writeAllSheets(payload) {
   lock.waitLock(20000);
 
   try {
-    const fallbackSheetId = (payload.spreadsheetId || NISKALA_CONFIG.SPREADSHEET_ID || "").trim();
+    const fallbackSheetId = extractSheetIdSafe(payload.spreadsheetId || NISKALA_CONFIG.SPREADSHEET_ID);
     const ss = SpreadsheetApp.getActiveSpreadsheet() || (fallbackSheetId ? SpreadsheetApp.openById(fallbackSheetId) : null);
     if (!ss) {
-      throw new Error("Spreadsheet tujuan tidak ditemukan. Pastikan script terpasang di Spreadsheet atau SPREADSHEET_ID diisi.");
+      throw new Error("Spreadsheet tujuan tidak ditemukan. Pastikan script dipasang melalui Ekstensi > Apps Script dari dalam Google Spreadsheet atau isi SPREADSHEET_ID.");
     }
     const coupleTitle = payload.coupleTitle || "${safeTitle}";
-    const originUrl = (payload.originUrl || NISKALA_CONFIG.SERVER_URL || "").replace(/\\/+$/, "");
+    const originUrl = String(payload.originUrl || NISKALA_CONFIG.SERVER_URL || "").trim().replace(/\\/+$/, "");
     const guests = Array.isArray(payload.guests) ? payload.guests : [];
     const gifts = Array.isArray(payload.gifts) ? payload.gifts : [];
     const guestbook = Array.isArray(payload.guestbook) ? payload.guestbook : [];
@@ -178,14 +209,28 @@ function writeAllSheets(payload) {
     writeGuestsSheet(ss, guests, originUrl);
     writeGiftsSheet(ss, gifts);
     writeGuestbookSheet(ss, guestbook);
+    return ss;
   } finally {
     lock.releaseLock();
   }
 }
 
+function clearSheetSafely(sheet) {
+  try {
+    const maxR = sheet.getMaxRows();
+    const maxC = sheet.getMaxColumns();
+    if (maxR > 0 && maxC > 0) {
+      sheet.getRange(1, 1, maxR, maxC).breakApart();
+    }
+  } catch (e) {
+    // Abaikan jika tidak ada sel tergabung
+  }
+  sheet.clear();
+}
+
 function writeSummarySheet(ss, coupleTitle, stats, guests, gifts, guestbook, nowText) {
   const sheet = getOrCreateSheet(ss, NISKALA_CONFIG.SHEET_SUMMARY);
-  sheet.clear();
+  clearSheetSafely(sheet);
 
   const totalGiftNominal = gifts.reduce(function (sum, g) {
     return sum + (Number(g.amount) || 0);
@@ -244,7 +289,7 @@ function writeSummarySheet(ss, coupleTitle, stats, guests, gifts, guestbook, now
 
 function writeGuestsSheet(ss, guests, originUrl) {
   const sheet = getOrCreateSheet(ss, NISKALA_CONFIG.SHEET_GUESTS);
-  sheet.clear();
+  clearSheetSafely(sheet);
 
   const headers = [
     "ID",
@@ -285,12 +330,10 @@ function writeGuestsSheet(ss, guests, originUrl) {
   sheet.setFrozenRows(1);
 
   if (dataRows.length > 0) {
-    // Jaga angka 0 di depan nomor HP tidak hilang
     sheet.getRange(2, 4, dataRows.length, 1).setNumberFormat("@");
     sheet.getRange(2, 1, dataRows.length, 1).setHorizontalAlignment("center");
     sheet.getRange(2, 6, dataRows.length, 1).setHorizontalAlignment("center").setNumberFormat("#,##0");
 
-    // Warna status kehadiran & zebra row
     for (var i = 0; i < dataRows.length; i++) {
       var rowIdx = i + 2;
       var bg = i % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
@@ -310,13 +353,17 @@ function writeGuestsSheet(ss, guests, originUrl) {
   }
 
   for (var col = 1; col <= headers.length; col++) {
-    sheet.autoResizeColumn(col);
+    try {
+      sheet.autoResizeColumn(col);
+    } catch (e) {
+      // Abaikan jika gagal auto-resize
+    }
   }
 }
 
 function writeGiftsSheet(ss, gifts) {
   const sheet = getOrCreateSheet(ss, NISKALA_CONFIG.SHEET_GIFTS);
-  sheet.clear();
+  clearSheetSafely(sheet);
 
   const headers = [
     "ID",
@@ -356,13 +403,17 @@ function writeGiftsSheet(ss, gifts) {
   }
 
   for (var col = 1; col <= headers.length; col++) {
-    sheet.autoResizeColumn(col);
+    try {
+      sheet.autoResizeColumn(col);
+    } catch (e) {
+      // Abaikan
+    }
   }
 }
 
 function writeGuestbookSheet(ss, guestbook) {
   const sheet = getOrCreateSheet(ss, NISKALA_CONFIG.SHEET_GUESTBOOK);
-  sheet.clear();
+  clearSheetSafely(sheet);
 
   const headers = [
     "ID",

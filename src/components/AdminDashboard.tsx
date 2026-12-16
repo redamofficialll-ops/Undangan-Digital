@@ -202,6 +202,15 @@ export function AdminDashboard({
   const [sheetInputId, setSheetInputId] = useState('');
   const sheetInputInitRef = useRef(false);
   const [appsScriptUrlInput, setAppsScriptUrlInput] = useState('');
+  const [appsScriptServerUrl, setAppsScriptServerUrl] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const { hostname, origin } = window.location;
+    if (hostname.startsWith('ais-dev-')) {
+      return `https://${hostname.replace(/^ais-dev-/, 'ais-pre-')}`;
+    }
+    return origin;
+  });
+  const [editingSheetConn, setEditingSheetConn] = useState(false);
   const [appsScriptBusy, setAppsScriptBusy] = useState(false);
   const [copiedScript, setCopiedScript] = useState(false);
   const [showScriptCode, setShowScriptCode] = useState(false);
@@ -836,13 +845,20 @@ export function AdminDashboard({
     const activeSpreadsheetId = /^[a-zA-Z0-9_-]{15,120}$/.test(candidateId)
       ? candidateId
       : settings?.spreadsheet_id || '';
+    const cleanServerUrl = (appsScriptServerUrl || window.location.origin).trim().replace(/\/+$/, '');
     return generateWeddingAppsScript({
       secret: settings?.apps_script_secret || 'TOKEN_BELUM_TERSEDIA',
-      serverOrigin: window.location.origin,
+      serverOrigin: cleanServerUrl,
       coupleTitle: settings?.couple_title || 'Pernikahan',
       spreadsheetId: activeSpreadsheetId,
     });
-  }, [settings?.apps_script_secret, settings?.couple_title, settings?.spreadsheet_id, sheetInputId]);
+  }, [
+    settings?.apps_script_secret,
+    settings?.couple_title,
+    settings?.spreadsheet_id,
+    sheetInputId,
+    appsScriptServerUrl,
+  ]);
 
   const handleCopyAppsScript = async () => {
     const ok = await copyTextSafely(generatedAppsScript);
@@ -869,16 +885,48 @@ export function AdminDashboard({
     showToast('File Niskala_AutoSync_Code.gs berhasil diunduh.');
   };
 
+  const handleTestPullEndpoint = async () => {
+    if (!settings?.apps_script_secret) {
+      showToast('Token Apps Script belum siap.');
+      return;
+    }
+    setAppsScriptBusy(true);
+    setAppsScriptMsg('');
+    try {
+      const res = await fetch(
+        `/api/apps-script/pull?secret=${encodeURIComponent(settings.apps_script_secret)}`,
+        {
+          headers: {
+            'x-apps-script-secret': settings.apps_script_secret,
+          },
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Gagal menarik data server (HTTP ${res.status}).`);
+      }
+      const msg = `Berhasil uji tarik data (${Array.isArray(data.guests) ? data.guests.length : 0} tamu, ${Array.isArray(data.gifts) ? data.gifts.length : 0} hadiah, ${Array.isArray(data.guestbook) ? data.guestbook.length : 0} ucapan).`;
+      setAppsScriptMsg(msg);
+      showToast(msg);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal menguji endpoint tarik data.';
+      setAppsScriptMsg(msg);
+      showToast(msg);
+    } finally {
+      setAppsScriptBusy(false);
+    }
+  };
+
   const handleSaveAndSyncAppsScript = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!authToken) return;
 
-    const isSheetLocked = Boolean(settings?.spreadsheet_id);
-    const isScriptLocked = Boolean(settings?.apps_script_url);
+    const isSheetEditable = editingSheetConn || !settings?.spreadsheet_id;
+    const isScriptEditable = editingSheetConn || !settings?.apps_script_url;
 
     const rawSheet = sheetInputId.trim();
-    let normalizedSheetId = '';
-    if (!isSheetLocked) {
+    let normalizedSheetId = settings?.spreadsheet_id || '';
+    if (isSheetEditable) {
       if (!rawSheet) {
         const msg = 'Tempelkan Link Google Spreadsheet terlebih dahulu.';
         setAppsScriptMsg(msg);
@@ -896,7 +944,7 @@ export function AdminDashboard({
     }
 
     const trimmedUrl = appsScriptUrlInput.trim();
-    if (!isScriptLocked && !trimmedUrl) {
+    if (isScriptEditable && !trimmedUrl) {
       const msg = 'Tempelkan URL Web App Google Apps Script terlebih dahulu.';
       setAppsScriptMsg(msg);
       showToast(msg);
@@ -911,11 +959,11 @@ export function AdminDashboard({
         auto_sync_sheets: 1,
       };
 
-      if (!isScriptLocked) {
+      if (isScriptEditable) {
         payload.apps_script_url = trimmedUrl;
       }
 
-      if (!isSheetLocked && normalizedSheetId) {
+      if (isSheetEditable && normalizedSheetId) {
         payload.spreadsheet_id = normalizedSheetId;
         payload.spreadsheet_title = 'Google Spreadsheet Terhubung';
         payload.sheet_name = 'Data Tamu';
@@ -935,6 +983,7 @@ export function AdminDashboard({
       }
       setSettings(savedData);
       setDraftSettings(savedData);
+      setEditingSheetConn(false);
       if (savedData.spreadsheet_id) {
         setSheetInputId(`https://docs.google.com/spreadsheets/d/${savedData.spreadsheet_id}`);
         sheetInputInitRef.current = true;
@@ -2392,6 +2441,30 @@ export function AdminDashboard({
 
                 {/* Copy / Download / Preview Code.gs */}
                 <div className="space-y-3">
+                  {/* Server URL untuk Tarik Data Apps Script */}
+                  <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="block text-xs font-medium text-slate-700">
+                        URL Server Undangan (dipakai di <code className="text-[11px]">Code.gs</code> saat Tarik Data dari Google Sheet)
+                      </label>
+                      {typeof window !== 'undefined' && window.location.hostname.startsWith('ais-dev-') && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                          Otomatis diarahkan ke Shared App URL publik
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="url"
+                      value={appsScriptServerUrl}
+                      onChange={(e) => setAppsScriptServerUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="w-full min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-[#1F4E3D]"
+                    />
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Jika memakai domain publik / Netlify sendiri atau Shared App URL, pastikan URL di atas adalah alamat publik yang bisa diakses Google Sheets (bukan URL dev privat <code className="text-[10px]">ais-dev-...</code>).
+                    </p>
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -2409,6 +2482,16 @@ export function AdminDashboard({
                     >
                       <Download className="w-3.5 h-3.5 text-[#1F4E3D]" />
                       <span>Unduh Code.gs</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={appsScriptBusy}
+                      onClick={handleTestPullEndpoint}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 bg-white border border-slate-300 hover:bg-emerald-50 text-slate-800 text-xs font-medium rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-[#1F4E3D] ${appsScriptBusy ? 'animate-spin' : ''}`} />
+                      <span>Uji Tarik Data Server</span>
                     </button>
 
                     <button
@@ -2465,11 +2548,30 @@ export function AdminDashboard({
 
                 {/* Unified Connection Form */}
                 {(() => {
-                  const isSheetLocked = Boolean(settings?.spreadsheet_id);
-                  const isScriptLocked = Boolean(settings?.apps_script_url);
-                  const isFullyLocked = isSheetLocked && isScriptLocked;
+                  const isSheetLocked = !editingSheetConn && Boolean(settings?.spreadsheet_id);
+                  const isScriptLocked = !editingSheetConn && Boolean(settings?.apps_script_url);
+                  const hasSavedConnection = Boolean(settings?.spreadsheet_id || settings?.apps_script_url);
+                  const showSaveButton = !isSheetLocked || !isScriptLocked;
                   return (
                     <form onSubmit={handleSaveAndSyncAppsScript} className="space-y-4 pt-5 border-t border-slate-100">
+                      {hasSavedConnection && (
+                        <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5">
+                          <span className="text-xs text-slate-600">
+                            {editingSheetConn
+                              ? 'Mode edit aktif — ubah Link Spreadsheet atau URL Web App lalu klik Simpan.'
+                              : 'Koneksi tersimpan. Klik Ubah Koneksi jika ingin mengganti Spreadsheet atau URL Apps Script.'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingSheetConn((v) => !v)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F4E3D] hover:underline cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>{editingSheetConn ? 'Batal Ubah' : 'Ubah Koneksi'}</span>
+                          </button>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -2479,7 +2581,7 @@ export function AdminDashboard({
                             {isSheetLocked && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                                 <ShieldCheck className="w-3.5 h-3.5" />
-                                Terkunci Permanen
+                                Tersimpan
                               </span>
                             )}
                           </div>
@@ -2497,9 +2599,7 @@ export function AdminDashboard({
                             }`}
                           />
                           <p className="text-[11px] text-slate-500 mt-1">
-                            {isSheetLocked
-                              ? 'Link Google Spreadsheet terkunci permanen demi keamanan sinkronisasi undangan.'
-                              : 'Tempel link Google Spreadsheet Anda. Langsung terkunci permanen setelah disimpan.'}
+                            Tempel link Google Spreadsheet tujuan tempat 4 tab laporan ditulis.
                           </p>
                         </div>
 
@@ -2511,7 +2611,7 @@ export function AdminDashboard({
                             {isScriptLocked && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                                 <ShieldCheck className="w-3.5 h-3.5" />
-                                Terkunci Permanen
+                                Tersimpan
                               </span>
                             )}
                           </div>
@@ -2529,9 +2629,7 @@ export function AdminDashboard({
                             }`}
                           />
                           <p className="text-[11px] text-slate-500 mt-1">
-                            {isScriptLocked
-                              ? 'URL Web App terkunci permanen demi keamanan sinkronisasi undangan.'
-                              : 'Tempel URL .../exec hasil Deploy Apps Script. Langsung terkunci permanen setelah disimpan.'}
+                            Tempel URL <code className="text-[10px]">.../exec</code> hasil Deploy Apps Script (akses: Siapa saja / Anyone).
                           </p>
                         </div>
                       </div>
@@ -2556,7 +2654,7 @@ export function AdminDashboard({
                         </label>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {!isFullyLocked && (
+                          {showSaveButton && (
                             <button
                               type="submit"
                               disabled={appsScriptBusy}
@@ -2565,13 +2663,15 @@ export function AdminDashboard({
                               <RefreshCw className={`w-3.5 h-3.5 ${appsScriptBusy ? 'animate-spin' : ''}`} />
                               <span>
                                 {appsScriptBusy
-                                  ? 'Menyimpan & Mengunci...'
-                                  : 'Hubungkan & Kunci'}
+                                  ? 'Menyimpan & Menyinkronkan...'
+                                  : editingSheetConn
+                                  ? 'Simpan Perubahan & Sinkronkan'
+                                  : 'Hubungkan & Sinkronkan'}
                               </span>
                             </button>
                           )}
 
-                          {isScriptLocked && (
+                          {Boolean(settings?.apps_script_url) && !editingSheetConn && (
                             <button
                               type="button"
                               disabled={appsScriptBusy}

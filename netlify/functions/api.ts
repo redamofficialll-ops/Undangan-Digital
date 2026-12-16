@@ -653,7 +653,12 @@ function isValidAppsScriptUrl(rawUrl: string): boolean {
     if (parsed.protocol !== 'https:') return false;
     if (parsed.username || parsed.password) return false;
     if (parsed.hostname !== 'script.google.com') return false;
-    if (!parsed.pathname.startsWith('/macros/s/')) return false;
+    if (
+      !parsed.pathname.startsWith('/macros/s/') &&
+      !parsed.pathname.startsWith('/a/macros/')
+    ) {
+      return false;
+    }
     return true;
   } catch {
     return false;
@@ -789,7 +794,9 @@ async function pushSnapshotToAppsScript(
       signal: AbortSignal.timeout(timeoutMs),
     });
 
-    if (res.status >= 300 && res.status < 400) {
+    let hop = 0;
+    while (res.status >= 300 && res.status < 400 && hop < 4) {
+      hop += 1;
       const location = res.headers.get('location') || '';
       if (!location) {
         throw new Error('Redirect Google Apps Script tidak memiliki lokasi tujuan.');
@@ -815,7 +822,7 @@ async function pushSnapshotToAppsScript(
       parsed = JSON.parse(text);
     } catch {
       throw new Error(
-        `Respon Apps Script bukan JSON (HTTP ${res.status}). Pastikan Web App di-deploy dengan akses "Siapa saja (Anyone)".`
+        `Respon Apps Script bukan JSON (HTTP ${res.status}). Pastikan Web App di-deploy ulang dengan akses "Siapa saja (Anyone)" dan gunakan URL .../exec.`
       );
     }
 
@@ -1155,16 +1162,24 @@ export default async (req: Request, context: Context): Promise<Response> => {
     const expectedSecret = (db.settings.apps_script_secret || '').trim();
     const headerSecret = String(req.headers.get('x-apps-script-secret') || '').trim();
     const bearerSecret = getBearerToken(req);
-    const providedSecret = headerSecret || bearerSecret;
+    const querySecret = (url.searchParams.get('secret') || '').trim();
+    const providedSecret = headerSecret || bearerSecret || querySecret;
 
     if (!expectedSecret || !providedSecret) {
-      return json({ ok: false, error: 'Token sinkronisasi tidak valid.' }, 401);
+      return json({ ok: false, error: 'Token sinkronisasi tidak valid atau kosong.' }, 401);
     }
 
     const a = Buffer.from(providedSecret);
     const b = Buffer.from(expectedSecret);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return json({ ok: false, error: 'Token sinkronisasi tidak cocok.' }, 401);
+      return json(
+        {
+          ok: false,
+          error:
+            'Token rahasia Apps Script tidak cocok. Salin ulang Code.gs terbaru dari Portal Mempelai.',
+        },
+        401
+      );
     }
 
     const now = new Date().toISOString();
@@ -1299,20 +1314,6 @@ export default async (req: Request, context: Context): Promise<Response> => {
           ? body.apps_script_url.trim()
           : existingAppsScriptUrl;
 
-      if (
-        hasIncomingAppsScriptUrl &&
-        existingAppsScriptUrl &&
-        existingAppsScriptUrl !== incomingAppsScriptUrl
-      ) {
-        return json(
-          {
-            error:
-              'URL Web App Google Apps Script sudah terkunci permanen dan tidak dapat diubah atau dihapus.',
-          },
-          400
-        );
-      }
-
       if (incomingAppsScriptUrl && !isValidAppsScriptUrl(incomingAppsScriptUrl)) {
         return json(
           {
@@ -1346,20 +1347,6 @@ export default async (req: Request, context: Context): Promise<Response> => {
         typeof body.spreadsheet_id === 'string'
           ? normalizeSpreadsheetId(body.spreadsheet_id)
           : existingSpreadsheetId;
-
-      if (
-        hasIncomingSpreadsheetId &&
-        existingSpreadsheetId &&
-        existingSpreadsheetId !== normalizedSheetId
-      ) {
-        return json(
-          {
-            error:
-              'Link Google Spreadsheet sudah terkunci permanen dan tidak dapat diubah atau dihapus.',
-          },
-          400
-        );
-      }
 
       if (normalizedSheetId && !isValidSpreadsheetId(normalizedSheetId)) {
         return json(
