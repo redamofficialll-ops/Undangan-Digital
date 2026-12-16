@@ -70,6 +70,10 @@ import {
 } from '../utils/eventDate';
 import { composeCoupleOgImageFile } from '../utils/composeCoupleOgImage';
 import { DEFAULT_COUPLE_SHARE_IMAGE } from '../utils/ogHtml';
+import {
+  buildWhatsAppInviteMessage,
+  buildWhatsAppSendUrl,
+} from '../utils/whatsappMessage';
 
 type AdminTab =
   | 'overview'
@@ -151,6 +155,8 @@ export function AdminDashboard({
   const [newGuestPhone, setNewGuestPhone] = useState('');
   const [editingGuest, setEditingGuest] = useState<Guest | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [quickShareGuestName, setQuickShareGuestName] = useState('');
+  const [copiedGeneralWa, setCopiedGeneralWa] = useState(false);
 
   // Gift Account Form State
   const [newGiftType, setNewGiftType] = useState<GiftAccountType>('bank');
@@ -1059,14 +1065,44 @@ export function AdminDashboard({
 
   const handleCopyWhatsAppMessage = async (guest: Guest) => {
     const link = getUniqueInviteLink(guest.slug);
-    const couple = settings?.couple_title || 'Kami';
-    const text = `Kepada Yth. ${guest.name},\n\nTanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan ${couple}.\n\nBuka undangan digital & konfirmasi kehadiran melalui tautan khusus berikut:\n${link}\n\nMerupakan kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.`;
+    const text = buildWhatsAppInviteMessage({
+      recipientName: guest.name,
+      inviteLink: link,
+      settings,
+    });
     const copied = await copyTextSafely(text);
     showToast(
       copied
         ? `Pesan WhatsApp untuk ${guest.name} disalin.`
         : 'Browser membatasi akses clipboard otomatis.'
     );
+  };
+
+  const quickShareLink = useMemo(() => {
+    const cleanOrigin = window.location.origin.replace(/\/+$/, '');
+    const trimmedName = quickShareGuestName.trim();
+    return trimmedName
+      ? `${cleanOrigin}/?to=${encodeURIComponent(trimmedName)}`
+      : `${cleanOrigin}/`;
+  }, [quickShareGuestName]);
+
+  const quickShareWaText = useMemo(() => {
+    return buildWhatsAppInviteMessage({
+      recipientName: quickShareGuestName.trim() || 'Bapak/Ibu/Saudara/i',
+      inviteLink: quickShareLink,
+      settings,
+    });
+  }, [quickShareGuestName, quickShareLink, settings]);
+
+  const handleCopyGeneralWaText = async () => {
+    const copied = await copyTextSafely(quickShareWaText);
+    if (copied) {
+      setCopiedGeneralWa(true);
+      showToast('Teks undangan WhatsApp berhasil disalin!');
+      window.setTimeout(() => setCopiedGeneralWa(false), 2500);
+    } else {
+      showToast('Browser membatasi akses clipboard otomatis.');
+    }
   };
 
   const filteredGuests = useMemo(() => {
@@ -1934,6 +1970,70 @@ export function AdminDashboard({
                 </div>
               </form>
 
+              {/* Template Cepat Kirim & Salin Teks Undangan WhatsApp */}
+              <div className="bg-emerald-50/60 border border-emerald-200/90 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                      <Share2 className="w-4 h-4 text-[#1F4E3D] shrink-0" />
+                      <span>Kirim &amp; Salin Teks Undangan WhatsApp</span>
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Format pesan resmi siap kirim ke WhatsApp pribadi maupun grup. Kosongkan nama tamu jika ingin mengirim sebagai &ldquo;Bapak/Ibu/Saudara/i&rdquo;.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCopyGeneralWaText}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-2 bg-white border border-emerald-300 hover:bg-emerald-100/70 text-[#1F4E3D] text-xs font-semibold rounded-lg cursor-pointer transition-colors"
+                    >
+                      {copiedGeneralWa ? (
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{copiedGeneralWa ? 'Tersalin!' : 'Salin Teks WA'}</span>
+                    </button>
+                    <a
+                      href={buildWhatsAppSendUrl(quickShareWaText)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 py-2 bg-[#1F4E3D] hover:bg-[#163A2D] text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span>Kirim ke WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                  <div className="lg:col-span-4 space-y-2">
+                    <label className="block text-xs font-medium text-slate-700">
+                      Nama Penerima Cepat (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={quickShareGuestName}
+                      onChange={(e) => setQuickShareGuestName(e.target.value)}
+                      placeholder="Bapak/Ibu/Saudara/i"
+                      className="w-full min-h-[40px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:border-[#1F4E3D]"
+                    />
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Tautan tujuan: <span className="font-mono break-all text-slate-700">{quickShareLink}</span>
+                    </p>
+                  </div>
+                  <div className="lg:col-span-8">
+                    <p className="text-[11px] font-medium text-slate-600 mb-1">
+                      Pratinjau Pesan WhatsApp:
+                    </p>
+                    <pre className="w-full max-h-52 overflow-y-auto bg-white border border-emerald-200/80 rounded-xl p-3 text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">
+                      {quickShareWaText}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+
               {/* Search & Segmented Filter */}
               <div className="flex flex-col sm:flex-row gap-2.5 justify-between sm:items-center">
                 <div className="relative w-full sm:max-w-xs">
@@ -2012,49 +2112,69 @@ export function AdminDashboard({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyLink(guest)}
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-800 rounded-lg cursor-pointer transition-colors"
-                        >
-                          {copiedSlug === guest.slug ? (
-                            <Check className="w-3.5 h-3.5 text-[#1F4E3D] shrink-0" />
-                          ) : (
-                            <Link2 className="w-3.5 h-3.5 shrink-0" />
-                          )}
-                          <span className="truncate">Link</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyWhatsAppMessage(guest)}
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-[#1F4E3D] bg-emerald-50/70 hover:bg-emerald-100/70 rounded-lg cursor-pointer transition-colors"
-                        >
-                          <Share2 className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">Teks WA</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingGuest({ ...guest })}
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">Ubah</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmDelete({
-                              kind: 'guest',
-                              id: guest.id,
-                              label: guest.name,
-                            })
-                          }
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-red-600 bg-red-50/70 hover:bg-red-100/70 rounded-lg cursor-pointer transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">Hapus</span>
-                        </button>
+                      <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyWhatsAppMessage(guest)}
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2 text-[11px] font-semibold text-[#1F4E3D] bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/70 rounded-lg cursor-pointer transition-colors"
+                          >
+                            <Copy className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">Salin Teks WA</span>
+                          </button>
+                          <a
+                            href={buildWhatsAppSendUrl(
+                              buildWhatsAppInviteMessage({
+                                recipientName: guest.name,
+                                inviteLink: getUniqueInviteLink(guest.slug),
+                                settings,
+                              }),
+                              guest.phone
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2 text-[11px] font-semibold text-white bg-[#1F4E3D] hover:bg-[#163A2D] rounded-lg cursor-pointer transition-colors"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">Kirim WhatsApp</span>
+                          </a>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink(guest)}
+                            className="min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-800 rounded-lg cursor-pointer transition-colors"
+                          >
+                            {copiedSlug === guest.slug ? (
+                              <Check className="w-3.5 h-3.5 text-[#1F4E3D] shrink-0" />
+                            ) : (
+                              <Link2 className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span className="truncate">Link</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingGuest({ ...guest })}
+                            className="min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">Ubah</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmDelete({
+                                kind: 'guest',
+                                id: guest.id,
+                                label: guest.name,
+                              })
+                            }
+                            className="min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-red-600 bg-red-50/70 hover:bg-red-100/70 rounded-lg cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">Hapus</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))
@@ -2065,11 +2185,11 @@ export function AdminDashboard({
               <div className="hidden md:block bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs w-full">
                 <table className="w-full table-fixed border-collapse text-xs">
                   <colgroup>
-                    <col className="w-[36%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[20%]" />
+                    <col className="w-[32%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[19%]" />
                     <col className="w-[8%]" />
-                    <col className="w-[20%]" />
+                    <col className="w-[26%]" />
                   </colgroup>
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -2134,8 +2254,24 @@ export function AdminDashboard({
                                 title="Salin Teks Undangan WA"
                                 className="p-1.5 text-[#1F4E3D] hover:bg-emerald-50 rounded cursor-pointer transition-colors"
                               >
-                                <Share2 className="w-3.5 h-3.5" />
+                                <Copy className="w-3.5 h-3.5" />
                               </button>
+                              <a
+                                href={buildWhatsAppSendUrl(
+                                  buildWhatsAppInviteMessage({
+                                    recipientName: guest.name,
+                                    inviteLink: getUniqueInviteLink(guest.slug),
+                                    settings,
+                                  }),
+                                  guest.phone
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Kirim Langsung via WhatsApp"
+                                className="p-1.5 text-[#1F4E3D] hover:bg-emerald-50 rounded cursor-pointer transition-colors"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
                               <button
                                 type="button"
                                 onClick={() => setEditingGuest({ ...guest })}
@@ -3193,12 +3329,12 @@ export function AdminDashboard({
                             </div>
                             <div className="p-2.5 space-y-0.5 bg-[#F0F7EC]">
                               <p className="text-xs font-semibold text-slate-900 line-clamp-1">
-                                Undangan Pernikahan {draftSettings.couple_title || 'Ojak & Dea'}
+                                Undangan Pernikahan {draftSettings.couple_title || 'Delia & Rojak'}
                               </p>
                               <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
-                                Mengundang Bapak/Ibu/Saudara/i menghadiri pernikahan{' '}
-                                {(draftSettings.bride_name || '').split(',')[0]} &amp;{' '}
-                                {(draftSettings.groom_name || '').split(',')[0]}
+                                Assalamu&apos;alaikum Wr. Wb. Tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i menghadiri pernikahan{' '}
+                                {(draftSettings.bride_name || 'Delia Jeni Armandani').split(',')[0]} &amp;{' '}
+                                {(draftSettings.groom_name || 'Abdul Rojak').split(',')[0]}
                                 {draftSettings.akad_date_label ? ` (${draftSettings.akad_date_label})` : ''}.
                               </p>
                               <p className="text-[10px] text-slate-500 truncate pt-0.5">

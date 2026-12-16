@@ -90,9 +90,9 @@ function inferImageMime(url: string): string {
 export function injectOgMetaTags(html: string, options: InjectOgOptions): string {
   const cleanOrigin = options.origin.trim().replace(/\/+$/, '');
   const settings = options.settings || {};
-  const coupleTitle = (settings.couple_title || '').trim() || 'Ojak & Dea';
-  const brideShort = shortenPersonName(settings.bride_name || '') || 'Mempelai Wanita';
-  const groomShort = shortenPersonName(settings.groom_name || '') || 'Mempelai Pria';
+  const coupleTitle = (settings.couple_title || '').trim() || 'Delia & Rojak';
+  const brideShort = shortenPersonName(settings.bride_name || '') || 'Delia Jeni Armandani';
+  const groomShort = shortenPersonName(settings.groom_name || '') || 'Abdul Rojak';
   const guestName = (options.guestName || '').trim();
   const dateLabel = (settings.akad_date_label || '').trim();
   const venueLabel =
@@ -110,8 +110,8 @@ export function injectOgMetaTags(html: string, options: InjectOgOptions): string
   const venueSnippet = venueLabel ? ` di ${venueLabel}` : '';
 
   const descriptionText = guestName
-    ? `Dengan memohon rahmat Allah SWT, kami mengundang ${guestName} untuk hadir dan memberikan doa restu pada pernikahan ${brideShort} & ${groomShort}${dateSnippet}${venueSnippet}.`
-    : `Undangan Pernikahan Digital ${coupleTitle} (${brideShort} & ${groomShort})${dateSnippet}${venueSnippet}. Buka undangan untuk melihat jadwal acara, lokasi, galeri, serta konfirmasi kehadiran.`;
+    ? `Assalamu'alaikum Wr. Wb. Tanpa mengurangi rasa hormat, kami mengundang ${guestName} untuk menghadiri acara pernikahan ${brideShort} & ${groomShort}${dateSnippet}${venueSnippet}.`
+    : `Assalamu'alaikum Wr. Wb. Tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan ${brideShort} & ${groomShort}${dateSnippet}${venueSnippet}.`;
 
   const chosenImagePath = pickOgImagePath(settings);
   const absoluteImageUrl = resolveAbsoluteOgUrl(chosenImagePath, cleanOrigin);
