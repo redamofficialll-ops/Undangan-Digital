@@ -1779,7 +1779,7 @@ export function InvitationPage({
                       variants={letterpressItemVariants}
                       className="text-[11px] uppercase tracking-[0.22em] text-[#8A6A3E] font-medium"
                     >
-                      Peta Lokasi Majelis
+                      Peta Lokasi Acara
                     </motion.p>
                     <motion.h2
                       variants={letterpressItemVariants}
